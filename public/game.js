@@ -69,12 +69,15 @@ for(const {map,pos,uv} of facades){
  scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({map,side:T.DoubleSide})))
 }
 const road=0x424452,white=0xf1eee0,gold=0xffbd29,steel=0x384252
+const pier=star?makePierRoute(T):null
+{
 box(0,-.23,0,850,.4,1800,0xbcb4ad)
 for(const [i,x] of xs.entries()){
  const w=width(i)
  box(x,-.06,38,w*2,.13,1160,road)
  for(const side of [-1,1]){
  for(let y=-610;y<535;y+=6){
+ if(star&&i===1&&y<60)continue
  if(ys.some((v,j)=>Math.abs(v-y)<depth(j)+3))continue
  if(i===1)for(const k of [3.4,6.7])box(x+side*k,.021,-y,.13,.02,2.6,white)
  box(x+side*.16,.023,-y,.11,.02,6,white)
@@ -102,6 +105,7 @@ for(const [j,y] of ys.entries()){
  }
 }
 bake()
+}
 const shops=['龍城藥房','九龍冰室','旺角珠寶','港式茶餐廳','金華餅家','新星酒店','海鮮酒家','香港眼鏡','永安押','潮州粉麵','美都髮廊','彌敦電器']
 const labels=shops.map((str,i)=>{
  const bg=['#d33132','#037a72','#253563','#ffbe35','#ac243d','#197794'][i%6],fg=i%6===3?'#8c151f':'#fff3c6'
@@ -120,9 +124,12 @@ const plane=new T.PlaneGeometry()
 function board(x,y,z,w,h,rot,mat,parent=scene){
  const m=new T.Mesh(plane,mat);m.scale.set(w,h,1);m.rotation.y=rot;m.position.set(x,y,z);parent.add(m)
 }
+if(star)createWaterfront()
+{
 for(const [i,x] of xs.entries())for(const side of [-1,1]){
  const w=width(i)
  for(let y=-623;y<560;y+=9){
+ if(star&&i===1&&y<60)continue
  if(ys.some((v,j)=>Math.abs(v-y)<depth(j)+4))continue
  const xx=x+side*(w+2.6),z=-y,shop=pick(labels)
  box(xx+side*1.5,2.6,z,3,5.3,8.95,0x595665)
@@ -147,7 +154,7 @@ for(const [i,x] of xs.entries())for(const side of [-1,1]){
  }
  }
 }
-for(let j=1;j<ys.length;j+=3){
+for(let j=star?7:1;j<ys.length;j+=3){
  const z=-ys[j]+14
  box(-14,3.85,z,.2,7.7,.2,steel);box(-10,7.7,z,8,.18,.2,steel)
  board(-9,7.7,z+.15,7,2.1,0,new T.MeshBasicMaterial({map:paint(512,160,g=>{
@@ -157,6 +164,7 @@ for(let j=1;j<ys.length;j+=3){
  })}))
 }
 bake()
+}
 function plate(str,bg,fg){
  return new T.MeshBasicMaterial({map:paint(256,64,g=>{
  g.fillStyle=bg;g.fillRect(0,0,256,64);g.fillStyle=fg;g.font='bold 57px Arial';g.textAlign='center';g.fillText(str,128,53,243)
@@ -215,7 +223,7 @@ function makeDoubleDecker(){
  }
  shell(.22,.91,red);shell(1.13,1.22,glass);shell(2.35,.52,red)
  shell(2.87,1.24,glass);shell(4.11,.16,red);shell(4.27,.13,silver,2.25,11.5)
- const dest=plate('K8  太子  Prince Edward','#101618','#ffbd37')
+ const dest=plate(star?'1A  旺角  Mong Kok':'K8  太子  Prince Edward','#101618','#ffbd37')
  board(0,2.61,-6.015,2.23,.49,pi,dest,body)
  board(0,2.61,6.015,2.23,.49,0,dest,body)
  board(0,.51,6.015,.77,.2,0,plate('KL  0826','#ffd033','#141821'),body)
@@ -224,7 +232,7 @@ function makeDoubleDecker(){
  g.fillStyle='#b11729';g.fillRect(0,0,512,250);g.textAlign='center';g.fillStyle='#fff2ce'
  g.font='bold 78px sans-serif';g.fillText('九 龍 城 巴',256,99)
  g.font='bold 44px Arial';g.fillText('KOWLOON BUS',256,161)
- g.font='30px Arial';g.fillText('ENVIRO500   /   K8',256,220)
+ g.font='30px Arial';g.fillText('ENVIRO500   /   '+routeNumber,256,220)
  })}),body)
  for(let j=0;j<7;j++)part(0,.71+j*.055,6.009,1.55,.028,.02,trim)
  for(let j=0;j<12;j++)part(0,4.405,1+j*.27,1.54,.02,.09,steel)
@@ -270,14 +278,16 @@ function makeDoubleDecker(){
  return body
 }
 const player=makeDoubleDecker()
-const stops=[[-470,'Yau Ma Tei','油麻地'],[-260,'Soy Street','豉油街'],[-54,'Mong Kok','旺角'],[241,'Bute Street','弼街'],[468,'Prince Edward','太子']]
+const stops=star?pier.stops:[[-470,'Yau Ma Tei','油麻地'],[-260,'Soy Street','豉油街'],[-54,'Mong Kok','旺角'],[241,'Bute Street','弼街'],[468,'Prince Edward','太子']]
 const zones=[]
 for(const [y,name,zh] of stops){
  const group=new T.Group();scene.add(group)
- box(-14,1.55,-y,.14,3.1,.14,steel)
- board(-14,3.08,-y,1.2,1,0,plate('K8','#b5232b','white'))
- box(-15,2.8,-y-4,2.8,.18,7,0x088477)
- for(let k of [-1,-7])box(-15.6,1.4,-y+k,.17,2.8,.16,steel)
+ const base=new T.Group();scene.add(base)
+ if(star){const pt=pier.pose(y);base.rotation.y=-pt.a;base.position.set(pt.x,0,pt.z);const shift=new T.Vector3(10.45,0,y).applyQuaternion(base.quaternion);base.position.add(shift);group.position.copy(base.position);group.rotation.copy(base.rotation)}
+ box(-14,1.55,-y,.14,3.1,.14,steel,base)
+ board(-14,3.08,-y,1.2,1,0,plate(routeNumber,'#b5232b','white'),base)
+ box(-15,2.8,-y-4,2.8,.18,7,0x088477,base)
+ for(let k of [-1,-7])box(-15.6,1.4,-y+k,.17,2.8,.16,steel,base)
  const mat=new T.MeshBasicMaterial({color:0xffca26,transparent:true,opacity:.34})
  const zone=new T.Mesh(plane,mat);zone.rotation.x=-pi/2;zone.scale.set(4.7,22,1);zone.position.set(-10.45,.09,-y);group.add(zone)
  for(let k of [-1,1]){
@@ -288,6 +298,7 @@ for(const [y,name,zh] of stops){
  zones.push(group)
 }
 bake()
+let free=false,freeNotice=0
 const keys=new Set(),menu=$('menu')
 let x,y,angle,v,stop,boarding,passengers,view=1,finished=false
 const rows=stops.map(([,en,zh])=>{
@@ -309,19 +320,49 @@ function markStops(){
  })
 }
 function guide(goal,distance,inside){
- const bearing=Math.atan2(-10.45-x,goal-y)-angle
+ const bearing=star&&goal>y+12?pier.pose(Math.min(goal,y+38)).a-pier.pose(y).a-angle:Math.atan2(-10.45-x,goal-y)-angle
  const arrow=$('bearing')
  arrow.style.transform=inside?'none':'rotate('+bearing+'rad)'
  arrow.textContent=inside?'✓':'↑'
  $('dist').textContent=inside?(boarding?'At stop':'Stop here'):Math.round(distance)+' m'
 }
+function busPose(){
+ return star&&!free?pier.pose(y,x+10.45):{x,z:-y,a:0}
+}
+function freeDrive(completed=false){
+ if(free||boarding)return
+ // Switch from lane distance to world coordinates without moving the bus.
+ const here=busPose()
+ x=here.x;y=-here.z;angle+=here.a
+ free=true;freeNotice=completed?4:0
+ document.body.classList.add('free')
+ releaseControls();resetDoors()
+ passengers=0;finished=false
+ for(const zone of zones)zone.visible=false
+ $('target').textContent='Free drive'
+ $('sub').textContent=completed?'Service complete':'Explore Kowloon'
+ $('heading').textContent='Free drive paused'
+ $('freeStart').hidden=true
+ $('tripHelp').hidden=true
+ $('freeHelp').hidden=false
+ $('note').hidden=!completed
+ $('note').textContent='Route complete • Keep driving'
+ $('resume').textContent='Resume'
+ menu.close()
+}
+$('freeStart').onclick=()=>freeDrive()
 function restart(){
+ free=false;freeNotice=0;document.body.classList.remove('free')
+ $('freeStart').hidden=false;$('freeHelp').hidden=true;$('tripHelp').hidden=false
+ $('route').scrollTop=0
  releaseControls();pad.reverse=false;steer=0
  resetDoors()
- x=-11;y=-575;v=0;angle=0;stop=0;boarding=0;passengers=0;finished=false;keys.clear()
+ x=star?-10.45:-11;y=star?stops[0][0]:-575;v=0;angle=0;stop=0;boarding=0;passengers=0;finished=false;keys.clear()
  markStops();menu.close();$('heading').textContent='Service paused';$('resume').textContent='Resume'
 }
 function pause(){
+ $('freeStart').disabled=!!boarding
+ $('freeStart').textContent=boarding?'Close doors to start free drive':'Free drive from here'
  releaseControls()
  keys.clear()
  if(menu.open){if(finished)restart();else menu.close()}
@@ -400,6 +441,7 @@ function roadAt(a,b){
  (a>=-137&&a<=124&&ys.some((q,i)=>Math.abs(q-b)<depth(i)))
 }
 function fits(a,b,r){
+ if(star)return b>=7&&b<=pier.length-7&&a>=-11.55&&a<=2.05
  for(let i of [-1.275,1.275])for(let j of [-6,-3,0,3,6]){
  const X=a+i*Math.cos(r)+j*Math.sin(r),Y=b+j*Math.cos(r)-i*Math.sin(r)
  if(!roadAt(X,Y))return false
@@ -408,7 +450,7 @@ function fits(a,b,r){
 }
 const clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 function drive(dt){
- if(!boarding){
+ if(!boarding&&(free||!(star&&stop===0))){
  let input=pad.gas?(pad.reverse?-1:1):Number(keys.has('w'))-Number(keys.has('s'))
  if(boarding>0&&v===0&&input===-1)input=0
  if(pad.brake||keys.has(' ')||!input||input*v<0){
@@ -416,20 +458,64 @@ function drive(dt){
  v=Math.sign(v)*Math.max(0,Math.abs(v)-dt*decel)
  }else v=clamp(v+dt*input*3.4,-5,19)
  const steering=pad.steer||Number(keys.has('d'))-Number(keys.has('a'))
- const next=angle+steering*dt*clamp(v/7,-.95,.95)
+ const turn=angle+steering*dt*clamp(v/7,-.95,.95)
+ const next=star&&!free?clamp(turn*(steering?1:Math.exp(-dt*4)),-.42,.42):turn
  const X=x+Math.sin(next)*dt*v,Y=y+Math.cos(next)*dt*v
- if(fits(X,Y,next)){x=X;y=Y;angle=next}
+ if(free||fits(X,Y,next)){x=X;y=Y;angle=next}
  else if(fits(X,Y,angle)){x=X;y=Y}
+ else if(star&&Y>=7&&Y<=pier.length-7){angle=0;y=Y;v*=.92}
  else v=0
  }
  for(const obj of traffic){
+ if(star){
+  obj.userData.s=(obj.userData.s??(traffic.indexOf(obj)*174+190))-dt*9
+  if(obj.userData.s<35)obj.userData.s=pier.length-5
+  const pt=pier.pose(obj.userData.s,8.3)
+  obj.position.set(pt.x,0,pt.z);obj.rotation.y=pi-pt.a;continue
+ }
  obj.position.z+=dt*9
  if(obj.position.z>628)obj.position.z-=1140
  }
 }
+function localMap(g){
+ const scale=.89
+ g.save();g.translate(202,206);g.scale(scale,scale);g.translate(-x,y)
+ g.fillStyle='#526778'
+ xs.forEach((a,i)=>g.fillRect(a-width(i),-540,2*width(i),1160))
+ ys.forEach((b,i)=>g.fillRect(-137,-b-depth(i),265,depth(i)*2))
+ if(star){
+  g.beginPath()
+  for(let d=0;d<pier.length;d+=6){
+   const pt=pier.pose(d,5.6);g.lineTo(pt.x,pt.z)
+  }
+  g.lineWidth=17;g.strokeStyle='#526778';g.stroke()
+ }
+ g.fillStyle='#ffd459'
+ for(const [s] of stops){
+  const pt=star?pier.pose(s):{x:-10.45,z:-s}
+  g.beginPath();g.arc(pt.x,pt.z,5,0,2*pi);g.fill()
+ }
+ g.translate(x,-y);g.rotate(angle)
+ g.fillStyle='#67ffdc';g.strokeStyle='#132536';g.lineWidth=3
+ g.beginPath();g.moveTo(0,-23);g.lineTo(17,16);g.lineTo(0,8);g.lineTo(-17,16);g.closePath();g.fill();g.stroke();g.restore()
+ g.fillStyle='white';g.font='bold 26px Arial';g.fillText('↑ N',337,36)
+}
 function minimap(goal){
  const g=$('map').getContext('2d')
  g.fillStyle='#142332';g.fillRect(0,0,404,364)
+ if(free)return localMap(g)
+ if(star){
+  const a=pier.pose(y,x+10.45)
+  g.save();g.translate(202,245);g.rotate(-a.a-angle)
+  g.beginPath()
+  for(let d=Math.max(0,y-120);d<Math.min(pier.length,y+240);d+=2){
+   const pt=pier.pose(d);g.lineTo((pt.x-a.x)*1.5,(pt.z-a.z)*1.5)
+  }
+  for(const [w,c] of [[26,'#42505c'],[4,'#ffcd42']]){g.lineWidth=w;g.strokeStyle=c;g.stroke()}
+  const pt=pier.pose(goal);g.beginPath();g.arc((pt.x-a.x)*1.5,(pt.z-a.z)*1.5,9,0,2*pi);g.fillStyle='#ffcd42';g.fill()
+  g.restore();g.fillStyle='#60ede6';g.beginPath();g.moveTo(202,226);g.lineTo(216,259);g.lineTo(188,259);g.fill()
+  g.fillStyle='white';g.font='bold 22px Arial';g.fillText(y<1400?'TSIM SHA TSUI':'NATHAN ROAD',18,32);return
+ }
  g.save();g.translate(202-x*1.5,246+y*1.5);g.scale(1.5,1.5)
  g.fillStyle='#42505c'
  xs.forEach((a,i)=>g.fillRect(a-width(i),-540,2*width(i),1160))
@@ -445,41 +531,51 @@ function frame(t){
  let dt=Math.min((t-last)/1000,.09);last=t
  if(menu.open)return
  for(let i=0;i<4;i++)drive(dt/4)
- const [goal,name,zh]=stops[stop],distance=Math.hypot(x+10.45,y-goal)
- const inside=atBay()
+ const [goal,name,zh]=free?[0,"",""]:stops[stop],distance=Math.hypot(x+10.45,y-goal)
+ const inside=!free&&atBay()
  const still=inside&&Math.abs(v)<.15&&((!pad.gas&&!keys.has('w')&&!keys.has('s'))||boarding)
  if(still)v=0
 
  const service=passengerService(dt)
+ if(!free){
  zones.forEach((z,i)=>{z.visible=i===stop;z.children.at(-1).visible=goal-y>10})
  $('target').textContent=name+'  '+zh
  guide(goal,distance,inside)
- $('sub').textContent='Stop '+(stop+1)+' / 5   •   '+service.count+' on board'
+ $('sub').textContent='Stop '+(stop+1)+' / '+stops.length+'   •   '+service.count+' on board'
+ }
  $('speed').textContent=Math.round(Math.abs(v)*3.6)
- $('street').textContent=xnames[xs.findIndex((q,i)=>Math.abs(q-x)<width(i))]||'Side road'
+ $('street').textContent=star?(y<410?'Salisbury Rd':'Nathan Rd'):xnames[xs.findIndex((q,i)=>Math.abs(q-x)<width(i))]||'Side road'
  $('gear').textContent=v<0?'R':'D'
  $('fill').style.width=Math.abs(v)/19*100+'%'
+ if(free){
+  freeNotice=Math.max(0,freeNotice-dt)
+  const district=y< -2000?'Tsim Sha Tsui':y< -1400?'Jordan':y< -610?'Yau Ma Tei':'Mong Kok'
+  $('street').textContent=district
+  $('sub').textContent=district+'   •   '+Math.round(Math.abs(v)*3.6)+' km/h'
+  $('note').hidden=noticeTime<=0&&freeNotice<=0
+  $('note').textContent=noticeTime>0?notice:'Route complete • Keep driving'
+ }else{
  $('note').hidden=noticeTime<=0&&distance>36&&y<goal
  $('note').textContent=(still||noticeTime>0)?service.message:inside?'Brake to board':y>goal+6?'Reverse to the stop':distance<10?'Move into the yellow bay':'Slow down  •  Bus stop ahead'
- player.position.set(x,0,-y);player.rotation.y=-angle
+ }
+ const world=busPose()
+ const facing=world.a+angle
+ player.position.set(world.x,0,world.z);player.rotation.y=-facing
  const back=view===0?18:26
- cam.position.set(x-Math.sin(angle)*back,view===0?6.5:view===1?2.4:15,-y+Math.cos(angle)*back)
- cam.lookAt(x+Math.sin(angle)*13,view===0?1.8:view===1?2:0,-y-Math.cos(angle)*13)
+ cam.position.set(world.x-Math.sin(facing)*back,view===0?6.5:view===1?2.4:15,world.z+Math.cos(facing)*back)
+ cam.lookAt(world.x+Math.sin(facing)*13,view===0?1.8:view===1?2:0,world.z-Math.cos(facing)*13)
  if(view===2){
  const offset=new T.Vector3(7.6,3.15,-12.8).applyQuaternion(player.quaternion)
- cam.position.copy(player.position).add(offset);cam.lookAt(x,2,y*-1)
+ cam.position.copy(player.position).add(offset);cam.lookAt(world.x,2,world.z)
  }
  for(const wheel of player.userData.wheels)wheel.rotation.x-=v*dt/.49
  updateCab(dt,service);updatePad()
- for(const m of signs)m.visible=Math.abs(m.position.z+y)<155&&Math.abs(m.position.x-x)<100
+ for(const m of signs)m.visible=Math.abs(m.position.z-world.z)<155&&Math.abs(m.position.x-world.x)<100
  minimap(goal);renderMirrors(t);renderer.render(scene,cam)
- if(service.complete){
+ if(!free&&service.complete){
  resetDoors()
  passengers=service.count;boarding=0
- stop++;markStops()
- if(stop===stops.length){
- $('target').textContent='Route complete';$('dist').textContent='Arrived';$('sub').textContent=passengers+' on board';$('note').hidden=true
- finished=true;$('heading').textContent='Route complete • 10 passengers served';$('resume').textContent='Drive again';pause()
- }
+ stop++;markStops();if(rows[stop])$('route').scrollTop=Math.max(0,stop-2)*31
+ if(stop===stops.length)freeDrive(true)
  }
 }

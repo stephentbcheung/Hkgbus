@@ -183,6 +183,19 @@ body:not(.driver) #controls{bottom:154px}
  #controls button{width:min(16vw,95px)}
  #touch #shift{width:78px}
 }
+#route{max-height:min(40vh,270px);overflow:auto;touch-action:pan-y} #route li{min-height:30px} #route li,#route span{touch-action:pan-y} @media(max-width:550px){#route li{font-size:11px} #route span{font-size:10px}}
+#freeStart{background:#77e7cf}
+#freeStart:disabled{opacity:.6}
+#freeStart[hidden],.free #guide,.free #route{display:none}
+.free #target{color:#7df2d4}
+.free #map{display:block;width:clamp(110px,14vw,166px);height:auto}
+.free.serving #map{display:none}
+@media (any-pointer:coarse),(max-width:800px){
+ .free #map{left:var(--left);top:calc(var(--top) + 92px);bottom:auto;width:min(30vw,130px)}
+}
+@media (max-height:520px){
+ .free #map{top:calc(var(--top) + 55px);width:min(25vh,105px)}
+}
 </style>
 <canvas id="world"></canvas>
 <canvas id="cab"></canvas>
@@ -222,8 +235,22 @@ body:not(.driver) #controls{bottom:154px}
 <button id="middle">MIDDLE<strong>Open</strong></button>
 </div>
 <dialog id="menu" class="panel"><small>K8   /   KOWLOON BUS　九龍</small><h2 id="heading">Service paused</h2>
-<p>Drive north along Nathan Road in the left lane. Follow the yellow route. Slow to a stop in the marked zone at each destination.</p>
+<p id="tripHelp">Drive north along Nathan Road in the left lane. Follow the yellow route. Slow to a stop in the marked zone at each destination.</p>
 <p>Drag the wheel with your left thumb and hold GAS or BRAKE with your right. Tap the speed display at rest to switch drive and reverse. Keyboard controls are WASD or arrows. Press C to change views or R to restart. Stop in a yellow bay. Use F for the front door and M for the middle exit. Close both after everyone clears the doors. Tap a mirror or press 1 or 2 to look over, then again to face forward.</p>
-<p>Stylised Mong Kok • Building footprints and heights adapted from the <a href="https://portal.csdi.gov.hk/csdi-webpage/dataset/landsd_rcd_1637211194312_35158" target="_blank">Lands Department</a>, © HKSAR Government. Roads are approximate.</p>
-<button id="resume">Resume</button></dialog>
-<script src="three.min.js"></script><script src="blocks.js"></script><script src="game.js?v=doors1"></script><script src="cab.js?v=doors1"></script></html>
+<p>Stylised Kowloon • Building footprints and heights adapted from the <a href="https://portal.csdi.gov.hk/csdi-webpage/dataset/landsd_rcd_1637211194312_35158" target="_blank">Lands Department</a>, © HKSAR Government. Stop positions adapted from the <a href="https://data.gov.hk/en-data/dataset/hk-td-tis_23-routes-fares-geojson/resource/455c92d8-cb7e-4aec-8deb-5ef769b19037">Transport Department</a>. Roads and landmarks are approximate.</p>
+<p hidden id="freeHelp">Turn freely in either direction. The map shows the built streets and yellow bus stops. Reset to return to the scheduled service.</p>
+<button id="freeStart">Free drive from here</button>
+<p><a id="other"></a></p><button id="resume">Resume</button></dialog>
+<script src="three.min.js"></script><script>
+const star=!new URLSearchParams(location.search).has('k8')
+const routeNumber=star?'1A':'K8'
+if(star){
+ document.title='1A • Star Ferry to Mong Kok'
+ document.querySelectorAll('small, #wheelFace text').forEach(el=>el.textContent=el.textContent.replace('K8','1A'))
+ document.getElementById('route').setAttribute('aria-label','1A pilot stops')
+ document.getElementById('tripHelp').textContent='1A preview · Star Ferry to Nelson Street. Open FRONT to board at the pier. Close it when clear, then drive along Salisbury Road. The bus follows the road bends with steering assistance. Steer to adjust your lane. After Nelson Street you can drive freely.'
+}
+document.getElementById('other').href=star?'?k8':'?star'
+document.getElementById('other').textContent=star?'Switch to K8 · Mong Kok':'Switch to 1A · Star Ferry'
+document.write('<script src="'+(star?'harbour.js':'blocks.js')+'"><\/script>')
+</script><script src="pier.js"></script><script src="game.js?v=free1"></script><script src="cab.js?v=free1"></script></html>

@@ -1,6 +1,6 @@
-# Hkgbus • K8 Kowloon Bus
+# Hkgbus • Kowloon Bus
 
-Drive a double-decker through five stops on a fictional northbound service in Kowloon. Open [public/index.html](public/index.html) locally in a WebGL browser. All runtime files are included.
+Drive the eight-stop 1A pilot from Star Ferry to Nelson Street. Free Drive starts at the last stop. You can also start it from the pause menu or open the game with ?free. Use ?k8 for the original five-stop service. Open [public/index.html](public/index.html) locally in a WebGL browser. All runtime files are included.
 
 Use WASD, arrow keys or touch to drive. Space brakes, C changes view, P pauses and R restarts. Drag the wheel while holding GAS or BRAKE. Tap the speed display while stationary to switch drive and reverse. Stop in each yellow bay, then use FRONT (F) to board and MIDDLE (M) for exits as prompted. Tap either mirror to look over and again to return. Close the doors once clear to continue. The arrow shows the direct bearing to the next stop.
 

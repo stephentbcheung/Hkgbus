@@ -53,7 +53,7 @@ function person(i){
 // Door geometry and people share the cab's coordinate system.
 // z=-3.8 at the front entrance, z=.85 at the centre exit.
 const unit=t=>clamp(t,0,1)
-const people=Array.from({length:10},(_,i)=>person(i))
+const people=Array.from({length:star?17:10},(_,i)=>person(i))
 const entry=new T.Group()
 vestibule.add(entry)
 for(const side of [-1,1]){
@@ -82,7 +82,7 @@ for(let j=0;j<5;j++){
 }
 fixture(-1.21,.37,.85,.1,.045,1.9,gold)
 const doors=[{id:'front',name:'Front',key:'F',panels:leaves,z:-3.8},{id:'middle',name:'Middle',key:'M',panels:entry.children,z:.85}]
-const flows=[[3,0],[3,1],[2,2],[2,2],[0,5]]
+const flows=star?[[3,0],[3,1],[2,2],[2,2],[2,2],[2,2],[3,3],[0,5]]:[[3,0],[3,1],[2,2],[2,2],[0,5]]
 const span=(n)=>n?3.1+(n-1)*1.15:0
 let look=-1,notice='',noticeTime=0
 function resetDoors(){
@@ -90,14 +90,14 @@ function resetDoors(){
  for(const d of doors)Object.assign(d,{open:false,fraction:0,time:0})
 }
 function atBay(){
- return !finished&&Math.abs(y-stops[stop][0])<6.2&&Math.abs(x+10.45)<1.37&&Math.cos(angle)>.98
+ return !free&&!finished&&Math.abs(y-stops[stop][0])<6.2&&Math.abs(x+10.45)<1.37&&Math.cos(angle)>.98
 }
 function toggleDoor(i){
  if(menu.open||finished)return
  const d=doors[i]
  function warn(s){notice=s;noticeTime=1.7}
- if(!atBay()||Math.abs(v)>.15)return warn('Stop in the yellow bay first')
- if(d.open&&d.time<span(flows[stop][i]))return warn('Wait for the doorway to clear')
+ if((!free&&!atBay())||Math.abs(v)>.15)return warn(free?'Brake before opening':'Stop in the yellow bay first')
+ if(!free&&d.open&&d.time<span(flows[stop][i]))return warn('Wait for the doorway to clear')
  if(!d.open&&d.fraction>0)return
  v=0;noticeTime=0;view=1
  d.open=!d.open
@@ -112,7 +112,7 @@ doors.forEach((d,i)=>{
  $(d.id+'Mirror').onclick=()=>focusMirror(i)
 })
 function passengerService(dt){
- const demand=flows[stop]
+ const demand=free?[0,0]:flows[stop]
  noticeTime-=dt
  let complete=true
  doors.forEach((d,i)=>{
@@ -134,9 +134,16 @@ function passengerService(dt){
  const entered=flows.slice(0,stop).reduce((a,b)=>a+b[0],0)
  const departed=entered-passengers
  let count=passengers
- vestibule.position.set(x+Math.sin(angle),0,-y-Math.cos(angle))
- vestibule.rotation.y=-angle
+ const origin=busPose()
+ const facing=origin.a+angle
+ vestibule.position.set(origin.x+Math.sin(facing),0,origin.z-Math.cos(facing))
+ vestibule.rotation.y=-facing
  riders.position.copy(vestibule.position);riders.rotation.copy(vestibule.rotation)
+ if(free){
+  for(const p of people)p.visible=false
+  if(complete)boarding=0
+  return {count:0,complete:false,message:''}
+ }
  const curb=-14.15-x
  people.forEach((p,i)=>{
   const gettingOn=i>=entered&&i<entered+demand[0]
@@ -148,7 +155,8 @@ function passengerService(dt){
   if(gettingOn||gettingOff){
    const j=i-(gettingOn?entered:departed)
    const t=unit(((gettingOn?front:exit).time-j*1.15)/3.1)
-   const wait=vestibule.worldToLocal(new T.Vector3(-14.15,0,-stops[stop][0]-3-j*.82))
+   const spot=star?pier.pose(stops[stop][0]+3+j*.82,-3.7):{x:-14.15,z:-stops[stop][0]-3-j*.82}
+   const wait=vestibule.worldToLocal(new T.Vector3(spot.x,0,spot.z))
    const path=gettingOn?[
     [wait.x,0,wait.z],[curb,0,-3.8],[-1.52,.06,-3.8],[-.86,.36,-3.8],[-.14,.36,-3.7],
     [-.06,.36,-1.8],[.12,.36,seat[2]],seat
@@ -250,7 +258,7 @@ function updateCab(dt,service){
  g.restore()
  }
  label(Math.round(Math.abs(v)*3.6),0,39,33,mint)
- label((v<0?'R':v===0?'N':'D')+'   •   K8',0,55,12)
+ label((v<0?'R':v===0?'N':'D')+'   •   '+routeNumber,0,55,12)
  rect(-310,14,106,73,black,8);rect(-303,21,92,59,'#124448',4)
  label('ON BOARD',-257,39,11,mint);label(service.count,-257,68,26)
  for(let j=0;j<3;j++){
@@ -268,4 +276,8 @@ function updateCab(dt,service){
  rect(-64,-77,128,115,black,27);rect(-53,-71,106,90,rim,22);label('ENVIRO500',0,-54,13)
  g.restore()
 }
-restart();requestAnimationFrame(frame)
+restart()
+if(new URLSearchParams(location.search).has('free')){
+ y=stops.at(-1)[0];freeDrive()
+}
+requestAnimationFrame(frame)
