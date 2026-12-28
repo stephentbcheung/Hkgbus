@@ -50,48 +50,165 @@ function person(i){
  p.scale.setScalar(.94+.035*(i%4))
  return p
 }
-const people=Array.from({length:7},(_,i)=>person(i))
+// Door geometry and people share the cab's coordinate system.
+// z=-3.8 at the front entrance, z=.85 at the centre exit.
 const unit=t=>clamp(t,0,1)
-function passengerService(){
- const off=[0,1,2,2,5][stop],on=[3,3,2,2,0][stop]
- const duration=3.1+(on+off-1)*.85
- const open=unit(Math.min(boarding,duration-boarding)/.55)
- leaves.forEach((p,i)=>p.position.set(-1.22,0,-3.8+(i?1:-1)*(.46+open*.84)))
- vestibule.position.set(x+Math.sin(angle),0,-y-Math.cos(angle));vestibule.rotation.y=-angle
- riders.position.copy(vestibule.position);riders.rotation.copy(vestibule.rotation)
- const kerb=-14.1-x
- let count=passengers
- people.forEach((p,i)=>{
- const leaving=i<off,step=(boarding-.55-i*.85)/1.85
- const t=unit(step),slot=i-off
- p.visible=i<on+off&&(leaving?step>0:step<1)
- if(!p.visible&&i>=on+off)return
- const waitingZ=y-stops[stop][0]-slot*.76-2
- const progress=leaving?1-t:t
- const z=leaving?-3.8-Math.max(0,t-.55)*3.4:waitingZ+(-3.8-waitingZ)*unit(t*2)
- const localX=kerb+(.15-kerb)*progress
- p.position.set(localX,.36*unit((localX+1.7)*2),z)
- p.rotation.y=leaving?-pi/2:pi/2
- if(step>=.62)count+=leaving?-1:1
- const stride=step>0&&step<1?Math.sin(t*pi*6)*.46:0
- for(const [joint,sign] of p.limbs)joint.rotation.x=stride*sign
- })
- const message=boarding<.55?'Doors opening':boarding>duration-.55?'Doors closing':boarding<.55+off*.85?'Getting off':'Boarding'
- return {duration,open,count,message:message+'   •   '+count+' on board'}
+const people=Array.from({length:10},(_,i)=>person(i))
+const entry=new T.Group()
+vestibule.add(entry)
+for(const side of [-1,1]){
+ const panel=new T.Group();entry.add(panel)
+ for(const edge of [-1,1])box(0,1.4,edge*.43,.075,2.16,.065,steel,panel)
+ box(0,.55,0,.07,.4,.91,steel,panel)
+ box(.05,1.2,0,.055,.055,.9,gold,panel)
+ const post=.85+side*.97
+ fixture(-1.22,1.45,post,.12,2.28,.14,steel)
+ fixture(-1.13,1.4,post,.065,2.13,.065,gold)
 }
+fixture(0,.25,2.1,2.55,.22,8.45,0x465459)
+fixture(0,2.64,2.1,2.55,.18,8.45,0xddd9c5)
+for(const [z,length] of [[-1.48,2.55],[4.03,4.2]]){
+ fixture(-1.24,.72,z,.1,.8,length,0x197879)
+ fixture(-1.24,2.42,z,.1,.28,length,steel)
+ fixture(-1.19,1.25,z,.055,.055,length,gold)
+}
+fixture(1.22,.72,.7,.1,.8,10,0x187778)
+for(let j=0;j<5;j++){
+ const z=1.98+j*.85
+ for(const k of [-1,1]){
+ fixture(k*.84,.7,z,.62,.14,.59,0x286b96)
+ fixture(k*.84,1.08,z+.27,.62,.83,.14,0x31638a)
+ }
+}
+fixture(-1.21,.37,.85,.1,.045,1.9,gold)
+const doors=[{id:'front',name:'Front',key:'F',panels:leaves,z:-3.8},{id:'middle',name:'Middle',key:'M',panels:entry.children,z:.85}]
+const flows=[[3,0],[3,1],[2,2],[2,2],[0,5]]
+const span=(n)=>n?3.1+(n-1)*1.15:0
+let look=-1,notice='',noticeTime=0
+function resetDoors(){
+ look=-1;noticeTime=0
+ for(const d of doors)Object.assign(d,{open:false,fraction:0,time:0})
+}
+function atBay(){
+ return !finished&&Math.abs(y-stops[stop][0])<6.2&&Math.abs(x+10.45)<1.37&&Math.cos(angle)>.98
+}
+function toggleDoor(i){
+ if(menu.open||finished)return
+ const d=doors[i]
+ function warn(s){notice=s;noticeTime=1.7}
+ if(!atBay()||Math.abs(v)>.15)return warn('Stop in the yellow bay first')
+ if(d.open&&d.time<span(flows[stop][i]))return warn('Wait for the doorway to clear')
+ if(!d.open&&d.fraction>0)return
+ v=0;noticeTime=0;view=1
+ d.open=!d.open
+ boarding=1
+}
+function focusMirror(i){
+ if(menu.open||finished)return
+ view=1;look=look===i?-1:i
+}
+doors.forEach((d,i)=>{
+ $(d.id).onclick=()=>toggleDoor(i)
+ $(d.id+'Mirror').onclick=()=>focusMirror(i)
+})
+function passengerService(dt){
+ const demand=flows[stop]
+ noticeTime-=dt
+ let complete=true
+ doors.forEach((d,i)=>{
+  d.fraction=unit(d.fraction+(d.open?1:-1)*dt/1.05)
+  const f=d.fraction*d.fraction*(3-2*d.fraction)
+  d.panels.forEach((panel,j)=>panel.position.set(-1.22-.08*f,0,d.z+(j?1:-1)*(.46+f*.96)))
+  const total=span(demand[i])
+  if(d.fraction===1&&d.open)d.time=Math.min(total,d.time+dt)
+  const busy=d.time<total
+  if(busy||d.fraction>0||d.open)complete=false
+  const btn=$(d.id)
+  const status=d.open?(d.fraction<1?'Opening':busy?(i?'Exiting':'Boarding'):'Close'):d.fraction?'Closing':'Open'
+  btn.lastElementChild.textContent=status
+  btn.classList.toggle('lit',d.open)
+  btn.setAttribute('aria-pressed',String(d.open))
+  $(d.id+'Mirror').classList.toggle('lit',look===i)
+ })
+ const front=doors[0],exit=doors[1]
+ const entered=flows.slice(0,stop).reduce((a,b)=>a+b[0],0)
+ const departed=entered-passengers
+ let count=passengers
+ vestibule.position.set(x+Math.sin(angle),0,-y-Math.cos(angle))
+ vestibule.rotation.y=-angle
+ riders.position.copy(vestibule.position);riders.rotation.copy(vestibule.rotation)
+ const curb=-14.15-x
+ people.forEach((p,i)=>{
+  const gettingOn=i>=entered&&i<entered+demand[0]
+  const gettingOff=i>=departed&&i<departed+demand[1]
+  p.visible=i>=departed&&i<entered+demand[0]
+  if(!p.visible)return
+  const slot=i%5,seat=[.67,.36,2.05+slot*.85]
+  let pos=seat,face=Math.PI,stride=0
+  if(gettingOn||gettingOff){
+   const j=i-(gettingOn?entered:departed)
+   const t=unit(((gettingOn?front:exit).time-j*1.15)/3.1)
+   const wait=vestibule.worldToLocal(new T.Vector3(-14.15,0,-stops[stop][0]-3-j*.82))
+   const path=gettingOn?[
+    [wait.x,0,wait.z],[curb,0,-3.8],[-1.52,.06,-3.8],[-.86,.36,-3.8],[-.14,.36,-3.7],
+    [-.06,.36,-1.8],[.12,.36,seat[2]],seat
+   ]:[seat,[.18,.36,seat[2]],[.09,.36,.85],[-.66,.36,.85],[-1.32,.22,.85],
+      [curb,0,.85],[curb,0,2.75+j*.8],[curb,0,5+j*.8]]
+   const u=t*(path.length-1),k=Math.min(path.length-2,Math.floor(u))
+   const a=path[k],b=path[k+1]
+   pos=a.map((q,n)=>q+(b[n]-q)*(u-k))
+   if(t<1)face=Math.atan2(b[0]-a[0],b[2]-a[2])
+   if(t>0&&t<1)stride=Math.sin(t*pi*10)*.46
+   if(gettingOn&&t>=.5)count++
+   if(gettingOff&&t>=.58)count--
+  }
+  p.position.set(...pos);p.rotation.y=face
+  for(const [joint,sign] of p.limbs)joint.rotation.x=stride*sign
+ })
+ const pending=doors.filter((d,i)=>!d.open&&!d.fraction&&d.time<span(demand[i])).map(d=>d.name.toLowerCase())
+ const active=doors.some((d,i)=>d.open&&d.time<span(demand[i]))
+ const message=noticeTime>0?notice:pending.length?'Open '+pending.join(' + ')+' door'+(pending.length>1?'s':''):
+ active?'Passengers moving':doors.some(d=>d.open)?'Clear • Close doors':'Doors closing'
+ return {count,complete,message}
+}
+// Render mirrored views of the actual entrance and aisle, using the same WebGL context.
+const mirrorCam=new T.PerspectiveCamera(78,1.6,.06,30)
+let lastMirror=-1
+function renderMirrors(t){
+ if(view!==1||t-lastMirror<(boarding?50:105))return
+ lastMirror=t
+ const ratio=renderer.getPixelRatio(),w=Math.min(320,renderer.domElement.width),h=Math.floor(w/1.6)
+ renderer.setScissorTest(true)
+ renderer.setScissor(0,0,w/ratio,h/ratio)
+ renderer.setViewport(0,0,w/ratio,h/ratio)
+ for(const [i,d] of doors.entries()){
+  const eye=new T.Vector3(.88,2.4,i?-1.1:-4.79)
+  const target=new T.Vector3(-1.18,1.14,d.z)
+  mirrorCam.position.copy(vestibule.localToWorld(eye))
+  mirrorCam.lookAt(vestibule.localToWorld(target))
+  renderer.render(scene,mirrorCam)
+  const canvas=$(d.id+'Glass'),ctx=canvas.getContext('2d')
+  ctx.setTransform(-1,0,0,1,canvas.width,0)
+  ctx.drawImage(renderer.domElement,0,renderer.domElement.height-h,w,h,0,0,canvas.width,canvas.height)
+ }
+ renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)
+}
+
 const dash=$('cab'),g=dash.getContext('2d')
 let steer=0
 function updateCab(dt,service){
- const driving=view===1,serving=boarding>0
+ const driving=view===1,serving=driving&&look>=0
+ const fov=serving?82:65
+ if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
  document.body.classList.toggle('driver',driving)
  document.body.classList.toggle('serving',serving)
  player.visible=!driving&&!serving
- vestibule.visible=serving
+ vestibule.visible=driving
  dash.hidden=!driving||serving
- steer+=((Number(keys.has('d'))-Number(keys.has('a')))*1.5-steer)*Math.min(1,dt*7)
+ steer+=((pad.steer||Number(keys.has('d'))-Number(keys.has('a')))*1.5-steer)*Math.min(1,dt*7)
  if(!driving&&!serving)return
- const origin=serving?new T.Vector3(.96,1.63,-3.62):new T.Vector3(.63,1.97,-4.24)
- const target=serving?new T.Vector3(-1.35,1.32,-3.8):new T.Vector3(.63,1.8,-19)
+ const origin=serving?new T.Vector3(1.07,1.82,-4.39):new T.Vector3(.63,1.97,-4.24)
+ const target=serving?new T.Vector3(-1.15,1.35,doors[look].z):new T.Vector3(.63,1.8,-19)
  for(const p of [origin,target])p.applyQuaternion(vestibule.quaternion).add(vestibule.position)
  cam.position.copy(origin);cam.lookAt(target)
  if(serving)return
@@ -104,7 +221,7 @@ function updateCab(dt,service){
  function line(x,y,a,b,c,l){g.strokeStyle=c;g.lineWidth=l;g.beginPath();g.moveTo(x,y);g.lineTo(a,b);g.stroke()}
  const black='#10161e',rim='#33404a',mint='#68e6d3'
  const touch=getComputedStyle(document.getElementById('touch')).display!=='none'
- const size=Math.min(w/800,h/540),cx=w*.54,top=h-154*size-(touch?72:0)
+ const size=Math.min(w/800,h/540),cx=w*.54,top=touch?h-Math.min(105,h*.17):h-154*size
  rect(0,0,w,14,black);rect(0,12,w,5,rim)
  for(const k of [0,1]){
  line(k*w,0,k*w+(k?-1:1)*w*.042,top+40,black,w*.045)
@@ -113,6 +230,7 @@ function updateCab(dt,service){
  line((.11+k*.45)*w,top-10,(.39+k*.45)*w,top-16,black,5)
  }
  rect(0,top,w,h-top,'#3c4953');rect(0,top+7,w,h-top,'#202933')
+ if(touch)return
  g.save();g.translate(cx,top);g.scale(size,size)
  rect(-195,-12,390,132,black,32);rect(-185,-4,370,116,'#25323c',28)
  rect(-177,2,354,105,'#0b131a',24)
@@ -134,7 +252,7 @@ function updateCab(dt,service){
  label(Math.round(Math.abs(v)*3.6),0,39,33,mint)
  label((v<0?'R':v===0?'N':'D')+'   •   K8',0,55,12)
  rect(-310,14,106,73,black,8);rect(-303,21,92,59,'#124448',4)
- label('ON BOARD',-257,39,11,mint);label(passengers,-257,68,26)
+ label('ON BOARD',-257,39,11,mint);label(service.count,-257,68,26)
  for(let j=0;j<3;j++){
  rect(212+j*37,28,31,43,black,5)
  rect(215+j*37,31,25,33,(v<0?0:v===0?1:2)===j?'#167f76':rim,4)
@@ -151,6 +269,3 @@ function updateCab(dt,service){
  g.restore()
 }
 restart();requestAnimationFrame(frame)
-
-
-

@@ -300,7 +300,7 @@ function showStops(open){
  $('routeToggle').setAttribute('aria-expanded',String(open))
  $('routeToggle').textContent=open?'Stops ▴':'Stops ▾'
 }
-showStops(innerHeight>=590)
+showStops(innerHeight>=590&&!matchMedia('(any-pointer:coarse),(max-width:800px)').matches)
 $('routeToggle').onclick=()=>showStops($('route').hidden)
 function markStops(){
  rows.forEach((row,i)=>{
@@ -316,17 +316,20 @@ function guide(goal,distance,inside){
  $('dist').textContent=inside?(boarding?'At stop':'Stop here'):Math.round(distance)+' m'
 }
 function restart(){
+ releaseControls();pad.reverse=false;steer=0
+ resetDoors()
  x=-11;y=-575;v=0;angle=0;stop=0;boarding=0;passengers=0;finished=false;keys.clear()
  markStops();menu.close();$('heading').textContent='Service paused';$('resume').textContent='Resume'
 }
 function pause(){
+ releaseControls()
  keys.clear()
  if(menu.open){if(finished)restart();else menu.close()}
  else menu.showModal()
 }
 $('pause').onclick=$('resume').onclick=pause
 $('reset').onclick=restart
-$('camera').onclick=()=>view=(view+1)%4
+$('camera').onclick=()=>{look=-1;view=(view+1)%4}
 menu.oncancel=e=>{e.preventDefault();pause()}
 const key=e=>({arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}[e.key.toLowerCase()]||e.key.toLowerCase())
 onkeydown=e=>{
@@ -335,17 +338,63 @@ onkeydown=e=>{
  if(k==='p')pause()
  else if(k==='r')restart()
  else if(!menu.open){
+ if(k==='f'||k==='m')return toggleDoor(k==='f'?0:1)
+ if(k==='1'||k==='2')return focusMirror(Number(k)-1)
  if(k==='c')$('camera').click()
  if(k===' ')e.preventDefault()
  keys.add(k)
  }
 }
 onkeyup=e=>keys.delete(key(e))
-onblur=()=>keys.clear()
-for(const b of document.querySelectorAll('[data-key]')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);b.classList.add('on')}
- b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{keys.delete(b.dataset.key);b.classList.remove('on')}
+const mobileMode=matchMedia('(any-pointer:coarse),(max-width:800px)')
+const pad={steer:0,reverse:false,gas:false,brake:false}
+function bindHold(el,begin,move,end){
+ let id=null
+ el.onpointerdown=e=>{
+  if(id!==null||menu.open||e.button!==0)return
+  e.preventDefault()
+  id=e.pointerId;el.setPointerCapture(id);el.classList.add('on');begin(e)
+ }
+ el.onpointermove=e=>{if(id===e.pointerId)move(e)}
+ el.resetHold=()=>{id=null;el.classList.remove('on');end()}
+ el.onlostpointercapture=el.onpointercancel=el.onpointerup=e=>{if(id===e.pointerId)el.resetHold()}
 }
+function releaseControls(){
+ keys.clear()
+ for(const id of ['wheel','gas','brake'])$(id).resetHold()
+}
+let cx0,cy0,startX,oldAngle,useRim
+bindHold($('wheel'),e=>{
+ const r=$('wheel').getBoundingClientRect()
+ cx0=r.left+r.width/2;cy0=r.top+r.height/2
+ startX=e.clientX
+ oldAngle=Math.atan2(e.clientY-cy0,e.clientX-cx0)
+ useRim=Math.hypot(e.clientX-cx0,e.clientY-cy0)>r.width*.23
+ if(useRim)pad.steer=clamp((e.clientX-cx0)/(r.width*.5),-1,1)*.33
+},e=>{
+ const dx=e.clientX-cx0,dy=e.clientY-cy0
+ if(!useRim){pad.steer=clamp((e.clientX-startX)/55,-1,1);return}
+ const a=Math.atan2(dy,dx),delta=a-oldAngle
+ if(Math.hypot(dx,dy)>12)pad.steer=clamp(pad.steer+Math.atan2(Math.sin(delta),Math.cos(delta))/1.6,-1,1)
+ oldAngle=a
+},()=>pad.steer=0)
+for(const id of ['gas','brake'])bindHold($(id),()=>pad[id]=true,()=>{},()=>pad[id]=false)
+$('shift').onclick=()=>{
+ if(Math.abs(v)>.05||pad.gas||boarding){notice='Stop and close doors to shift';noticeTime=1.6;return}
+ v=0;pad.reverse=!pad.reverse
+}
+function updatePad(){
+ if(!mobileMode.matches)return
+ $('wheelFace').style.transform='rotate('+steer+'rad)'
+ $('readout').textContent=Math.round(Math.abs(v)*3.6)
+ $('gearLabel').textContent=pad.reverse?'R → D':'D → R'
+ $('gas').textContent=pad.reverse?'BACK':'GAS'
+ if(boarding&&pad.gas)$('gas').resetHold()
+ $('gas').disabled=!!boarding
+}
+onblur=releaseControls
+addEventListener('resize',releaseControls)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseControls()})
 function roadAt(a,b){
  return (b>=-613&&b<=538&&xs.some((q,i)=>Math.abs(q-a)<width(i)))||
  (a>=-137&&a<=124&&ys.some((q,i)=>Math.abs(q-b)<depth(i)))
@@ -359,18 +408,20 @@ function fits(a,b,r){
 }
 const clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 function drive(dt){
- let input=Number(keys.has('w'))-Number(keys.has('s'))
+ if(!boarding){
+ let input=pad.gas?(pad.reverse?-1:1):Number(keys.has('w'))-Number(keys.has('s'))
  if(boarding>0&&v===0&&input===-1)input=0
- if(keys.has(' ')||!input||input*v<0){
- const decel=keys.has(' ')?10:input?6:1.4
+ if(pad.brake||keys.has(' ')||!input||input*v<0){
+ const decel=pad.brake||keys.has(' ')?10:input?6:1.4
  v=Math.sign(v)*Math.max(0,Math.abs(v)-dt*decel)
  }else v=clamp(v+dt*input*3.4,-5,19)
- const steering=Number(keys.has('d'))-Number(keys.has('a'))
+ const steering=pad.steer||Number(keys.has('d'))-Number(keys.has('a'))
  const next=angle+steering*dt*clamp(v/7,-.95,.95)
  const X=x+Math.sin(next)*dt*v,Y=y+Math.cos(next)*dt*v
  if(fits(X,Y,next)){x=X;y=Y;angle=next}
  else if(fits(X,Y,angle)){x=X;y=Y}
  else v=0
+ }
  for(const obj of traffic){
  obj.position.z+=dt*9
  if(obj.position.z>628)obj.position.z-=1140
@@ -393,13 +444,13 @@ function frame(t){
  requestAnimationFrame(frame)
  let dt=Math.min((t-last)/1000,.09);last=t
  if(menu.open)return
- if(!boarding)for(let i=0;i<4;i++)drive(dt/4)
+ for(let i=0;i<4;i++)drive(dt/4)
  const [goal,name,zh]=stops[stop],distance=Math.hypot(x+10.45,y-goal)
- const inside=Math.abs(y-goal)<6.2&&Math.abs(x+10.45)<1.37
- const still=inside&&Math.abs(v)<.35
+ const inside=atBay()
+ const still=inside&&Math.abs(v)<.15&&((!pad.gas&&!keys.has('w')&&!keys.has('s'))||boarding)
  if(still)v=0
- boarding=still?boarding+dt:0
- const service=passengerService()
+
+ const service=passengerService(dt)
  zones.forEach((z,i)=>{z.visible=i===stop;z.children.at(-1).visible=goal-y>10})
  $('target').textContent=name+'  '+zh
  guide(goal,distance,inside)
@@ -408,8 +459,8 @@ function frame(t){
  $('street').textContent=xnames[xs.findIndex((q,i)=>Math.abs(q-x)<width(i))]||'Side road'
  $('gear').textContent=v<0?'R':'D'
  $('fill').style.width=Math.abs(v)/19*100+'%'
- $('note').hidden=distance>36&&y<goal
- $('note').textContent=still?service.message:inside?'Brake to board':y>goal+6?'Reverse to the stop':distance<10?'Move into the yellow bay':'Slow down  •  Bus stop ahead'
+ $('note').hidden=noticeTime<=0&&distance>36&&y<goal
+ $('note').textContent=(still||noticeTime>0)?service.message:inside?'Brake to board':y>goal+6?'Reverse to the stop':distance<10?'Move into the yellow bay':'Slow down  •  Bus stop ahead'
  player.position.set(x,0,-y);player.rotation.y=-angle
  const back=view===0?18:26
  cam.position.set(x-Math.sin(angle)*back,view===0?6.5:view===1?2.4:15,-y+Math.cos(angle)*back)
@@ -419,10 +470,11 @@ function frame(t){
  cam.position.copy(player.position).add(offset);cam.lookAt(x,2,y*-1)
  }
  for(const wheel of player.userData.wheels)wheel.rotation.x-=v*dt/.49
- updateCab(dt,service)
+ updateCab(dt,service);updatePad()
  for(const m of signs)m.visible=Math.abs(m.position.z+y)<155&&Math.abs(m.position.x-x)<100
- minimap(goal);renderer.render(scene,cam)
- if(boarding>=service.duration){
+ minimap(goal);renderMirrors(t);renderer.render(scene,cam)
+ if(service.complete){
+ resetDoors()
  passengers=service.count;boarding=0
  stop++;markStops()
  if(stop===stops.length){
@@ -431,5 +483,3 @@ function frame(t){
  }
  }
 }
-
-
