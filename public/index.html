@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kowloon Bus • 旺角</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#172130;color:white;font:600 14px Arial,sans-serif;overflow:hidden}
+#world{width:100%;height:100%;position:fixed;inset:0}
+.panel,button{background:rgba(12,21,32,.91);border:1px solid #ffffff30;border-radius:17px;box-shadow:0 5px 18px #0002;color:white}
+header,nav,#dial,#map,footer,#touch,#note{position:fixed}
+header{top:22px;left:22px;padding:15px 19px;width:278px}
+small{font:bold 11px Arial;letter-spacing:1.7px;color:#ffd454}
+#target{font-size:21px;margin:9px 0 6px;letter-spacing:-.5px}
+#sub{color:#cdd6df;font-size:13px}
+#guide{display:flex;align-items:center;gap:9px;margin:12px 0 0;color:#ffd454;font-size:18px;font-variant-numeric:tabular-nums}
+#bearing{width:28px;height:28px;display:grid;place-items:center;background:#ffd454;border-radius:50%;color:#152435;font-size:22px}
+#routeToggle{margin-left:auto;width:auto;height:29px;font-size:12px;padding:0 10px;border-radius:9px}
+#route{list-style:none;margin:12px 0 0;padding:8px 0 0;border-top:1px solid #ffffff26}
+#route li{position:relative;display:flex;align-items:center;height:31px;padding-left:26px;color:#cdd6df}
+#route span{margin-left:auto;font-size:13px}
+#route li:before{content:'';position:absolute;left:3px;width:8px;height:8px;background:#162536;border:2px solid #97a7b6;border-radius:50%;z-index:1}
+#route li:not(:last-child):after{content:'';position:absolute;top:50%;left:8px;width:2px;height:100%;background:#8391a0}
+#route li.done{color:#8ca6ac}
+#route li.done:before{content:'✓';color:#122434;font-size:11px;line-height:12px;text-align:center;width:12px;height:12px;left:1px;background:#65daca;border-color:#65daca}
+#route li.done:after{background:#65daca}
+#route li.active{color:#ffd454}
+#route li.active:before{background:#ffd454;border-color:#ffd454;box-shadow:0 0 0 4px #ffd45433}
+nav{right:22px;top:22px;display:flex;gap:8px}
+button{width:48px;height:48px;font:bold 22px Arial;cursor:pointer;border-radius:15px;display:grid;place-items:center}
+button:hover,button.on,button:active{background:#ffcd45;color:#141c25}
+svg{width:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+#map{bottom:25px;left:22px;width:202px;height:182px}
+#dial{bottom:25px;right:22px;padding:12px 20px;width:160px;text-align:center}
+#speed{font:bold italic 55px Arial;letter-spacing:-3px;margin-right:10px}
+#gear{color:#ffd454}
+#bar{height:5px;border-radius:5px;background:#ffffff38;margin:7px 0 10px;overflow:hidden}
+#fill{background:#ffd454;height:100%}
+footer,#note{left:50%;transform:translateX(-50%);white-space:nowrap;padding:12px 18px;font-size:13px;bottom:25px}
+#note{bottom:32%;background:#ffcf4d;color:#171e27;font-size:16px}
+footer b{color:#ffda65;margin-right:6px}
+dialog{padding:26px;width:min(350px,90vw);line-height:1.6}
+dialog::backdrop{background:#07112180;backdrop-filter:blur(5px)}
+dialog button{background:#ffcf4d;color:#13202b;width:100%;font-size:16px}
+a{color:#ffda65}#touch{display:none}
+@media(pointer:coarse),(max-width:800px){
+footer{display:none}#touch{display:flex;bottom:12px;left:10px;right:10px;gap:6px}
+#touch button{width:min(20vw,78px);height:62px;font-size:26px}
+#touch button:nth-child(3){margin-left:auto;color:#ff7871}#touch button:last-child{background:#ffcf4d;color:#141c25}
+header{top:10px;left:10px;transform:scale(.75);transform-origin:top left}
+nav{top:10px;right:10px;gap:4px}nav button{width:36px;height:36px;border-radius:11px}
+#map{bottom:83px;left:10px;width:125px;height:113px}
+#dial{bottom:83px;right:10px;transform:scale(.7);transform-origin:bottom right}
+}
+@media(max-height:500px){#map{width:104px;height:94px}#dial{transform:scale(.6)}}
+@media(max-width:345px){header{transform:scale(.68)}}
+@media(max-height:590px){header:has(#route:not([hidden]))~#map{display:none}#route li{height:25px}}
+@media(max-height:380px){header{transform:scale(.65);transform-origin:top left}}
+#cab{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.driver #dial,.driver footer,.serving #map,.serving #route,.serving #routeToggle{display:none}
+.driver #map{width:min(13vw,158px);height:auto;bottom:10px}
+.serving #note{bottom:8%;font-size:14px}
+@media(max-width:800px),(pointer:coarse){
+.driver #map{display:none}
+.serving #note{bottom:82px}
+}
+@media(max-width:600px){.serving header{display:none}}
+</style>
+<canvas id="world"></canvas>
+<canvas id="cab"></canvas>
+<header class="panel"><small>K8   /   KOWLOON BUS　/　九龍</small><div id="target"></div><span id="sub"></span>
+<div id="guide"><span id="bearing" aria-hidden="true">↑</span><span id="dist"></span>
+<button id="routeToggle" aria-controls="route" aria-expanded="true">Stops ▴</button></div>
+<ol id="route" aria-label="K8 stops"></ol></header>
+<nav>
+<button id="camera" title="Change camera (C)" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="reset" title="Restart (R)" aria-label="Restart">↻</button>
+<button id="pause" title="Pause and help (P)" aria-label="Pause and help">Ⅱ</button></nav>
+<canvas class="panel" id="map" width="404" height="364"></canvas>
+<div id="dial" class="panel"><span id="speed">0</span><small>KM/H</small><div id="bar"><div id="fill"></div></div><span id="gear">D</span>　<span id="street">Nathan Rd</span></div>
+<footer class="panel"><b>W A S D</b> Drive　　 <b>Space</b> Brake　　 <b>C</b> Camera　　 <b>P</b> Pause</footer>
+<div id="note" class="panel" hidden></div>
+<div id="touch"><button data-key="a">◀</button><button data-key="d">▶</button><button data-key="s">▼</button><button data-key="w">▲</button></div>
+<dialog id="menu" class="panel"><small>K8   /   KOWLOON BUS　九龍</small><h2 id="heading">Service paused</h2>
+<p>Drive north along Nathan Road in the left lane. Follow the yellow route. Slow to a stop in the marked zone at each destination.</p>
+<p>Use WASD, arrows or touch. Hold down to brake and reverse. Press C to change views or R to restart. The doors open automatically when stopped. The driver looks left until everyone has boarded or stepped off.</p>
+<p>Stylised Mong Kok • Building footprints and heights adapted from the <a href="https://portal.csdi.gov.hk/csdi-webpage/dataset/landsd_rcd_1637211194312_35158" target="_blank">Lands Department</a>, © HKSAR Government. Roads are approximate.</p>
+<button id="resume">Resume</button></dialog>
+<script src="three.min.js"></script><script src="blocks.js"></script><script src="game.js"></script><script src="cab.js"></script></html>
+
+

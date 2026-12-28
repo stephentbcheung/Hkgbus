@@ -1,0 +1,435 @@
+'use strict'
+const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.12,490)
+const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true})
+function resize(){
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+ renderer.setSize(innerWidth,innerHeight,false)
+ cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+}
+onresize=resize;resize()
+scene.background=new T.Color(0xffe7cc)
+scene.fog=new T.FogExp2(0xffe4cd,.0068)
+scene.add(new T.HemisphereLight(0xfffaff,0xbbabbe,1.85))
+const sun=new T.DirectionalLight(0xffdfaa,2.1)
+sun.position.set(100,90,-45);scene.add(sun)
+let seed=1923
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+const pick=a=>a[Math.floor(rand()*a.length)],pi=Math.PI
+function paint(w,h,draw){
+ const c=document.createElement('canvas');c.width=w;c.height=h
+ draw(c.getContext('2d'),w,h)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
+ return tex
+}
+const cube=new T.BoxGeometry(),dummy=new T.Object3D(),batch=[],materials={}
+function box(x,y,z,w,h,d,color,parent){
+ if(!parent){batch.push([x,y,z,w,h,d,color]);return}
+ const obj=new T.Mesh(cube,materials[color]??=new T.MeshLambertMaterial({color}))
+ obj.position.set(x,y,z);obj.scale.set(w,h,d);parent.add(obj);return obj
+}
+function bake(){
+ const m=new T.InstancedMesh(cube,new T.MeshLambertMaterial(),batch.length)
+ batch.forEach(([x,y,z,w,h,d,col],i)=>{
+ dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix()
+ m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,new T.Color(col))})
+ scene.add(m);batch.length=0
+}
+const xs=[-132,-3,61,119],ys=[-609,-534,-443,-307,-200,-105,4,107,173,308,420,533]
+const xnames=['Shanghai St','Nathan Rd','Sai Yeung Choi','Tung Choi St']
+const width=i=>i===1?10:5.3,depth=i=>i===6||i===8?8:5
+// Build repeated window textures for the surveyed facade outlines.
+const facades=['#d5c6b1','#aca8a6','#c28571','#84a4aa','#c6b89a','#d6cfbd','#98a8b3','#d7a191'].map((wall,i)=>{
+ const map=paint(256,256,(g,w,h)=>{
+ g.fillStyle=wall;g.fillRect(0,0,w,h)
+ for(let y=0;y<h;y+=64)for(let x=0;x<w;x+=32){
+ g.fillStyle='#39384a44';g.fillRect(x,y,32,6)
+ g.fillStyle=pick(['#405261','#647988','#374358','#ffd992','#798999','#41556a'])
+ g.fillRect(x+2,y+10,29,i%3?38:50)
+ g.fillStyle='#c3e3f34d';g.fillRect(x+3,y+12,26,12)
+ g.fillStyle='#242638';g.fillRect(x+2,y+10,29,3)
+ g.fillStyle=wall;g.fillRect(x+15,y+10,2,38)
+ if(rand()<.32){g.fillStyle='#555767';g.fillRect(x+6,y+45,23,16);g.fillStyle='#e6e1cf';g.fillRect(x+5,y+43,22,13);g.fillStyle='#858684';g.fillRect(x+7,y+45,12,9)}
+ }})
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ return {map,pos:[],uv:[]}
+})
+for(const [height,ring] of blocks){
+ const {map,pos,uv}=pick(facades)
+ for(let i=0;i<ring.length;i++){
+ const [x,y]=ring[i],[X,Y]=ring[(i+1)%ring.length]
+ const u=Math.max(.125,Math.round(Math.hypot(X-x,Y-y)/1.8)/8),v=Math.round(height/3.1)/4
+ pos.push(x,0,-y,X,0,-Y,X,height,-Y,x,0,-y,X,height,-Y,x,height,-y)
+ uv.push(0,0,u,0,u,v,0,0,u,v,0,v)
+ }
+}
+for(const {map,pos,uv} of facades){
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
+ scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({map,side:T.DoubleSide})))
+}
+const road=0x424452,white=0xf1eee0,gold=0xffbd29,steel=0x384252
+box(0,-.23,0,850,.4,1800,0xbcb4ad)
+for(const [i,x] of xs.entries()){
+ const w=width(i)
+ box(x,-.06,38,w*2,.13,1160,road)
+ for(const side of [-1,1]){
+ for(let y=-610;y<535;y+=6){
+ if(ys.some((v,j)=>Math.abs(v-y)<depth(j)+3))continue
+ if(i===1)for(const k of [3.4,6.7])box(x+side*k,.021,-y,.13,.02,2.6,white)
+ box(x+side*.16,.023,-y,.11,.02,6,white)
+ for(const k of [.18,.48])box(x+side*(w-k),.025,-y,.13,.02,6,gold)
+ box(x+side*(w+.18),.09,-y,.36,.24,6,0xddd6c9)
+ }
+ }
+}
+for(const [j,y] of ys.entries()){
+ const d=depth(j)
+ box(-6,-.05,-y,266,.13,2*d,road)
+ for(let x=-132;x<120;x+=6){
+ if(xs.some((v,i)=>Math.abs(v-x)<width(i)+3))continue
+ box(x,.03,-y,3,.02,.14,white)
+ for(const sign of [-1,1])box(x,.03,-y+sign*(d-.28),6,.02,.19,gold)
+ }
+ for(const [i,x] of xs.entries()){
+ const w=width(i)
+ for(const sign of [-1,1]){
+ for(let k=-w+1;k<w;k+=1.05)box(x+k,.04,-y+sign*(d+2),.45,.02,3,gold)
+ const xx=x+sign*(w+1),z=-y+sign*(d+1)
+ box(xx,2,z,.14,4,.14,steel);box(xx,3.3,z,.48,1.4,.44,0x131a22)
+ box(xx,3,z,.29,.29,.48,0x28ffad)
+ }
+ }
+}
+bake()
+const shops=['龍城藥房','九龍冰室','旺角珠寶','港式茶餐廳','金華餅家','新星酒店','海鮮酒家','香港眼鏡','永安押','潮州粉麵','美都髮廊','彌敦電器']
+const labels=shops.map((str,i)=>{
+ const bg=['#d33132','#037a72','#253563','#ffbe35','#ac243d','#197794'][i%6],fg=i%6===3?'#8c151f':'#fff3c6'
+ return [0,1].map(vertical=>{
+ const map=paint(vertical?128:512,vertical?512:128,(g,w,h)=>{
+ g.fillStyle=bg;g.fillRect(0,0,w,h);g.strokeStyle=fg;g.lineWidth=5;g.strokeRect(6,6,w-12,h-12)
+ g.fillStyle=fg;g.textAlign='center';g.textBaseline='middle';g.font='bold 86px sans-serif'
+ if(vertical)[...str].forEach((c,j)=>g.fillText(c,64,(j+.5)*490/str.length+14))
+ else g.fillText(str,256,68,465)
+ })
+ return new T.MeshBasicMaterial({map,side:T.DoubleSide})
+ })
+})
+const signs=[]
+const plane=new T.PlaneGeometry()
+function board(x,y,z,w,h,rot,mat,parent=scene){
+ const m=new T.Mesh(plane,mat);m.scale.set(w,h,1);m.rotation.y=rot;m.position.set(x,y,z);parent.add(m)
+}
+for(const [i,x] of xs.entries())for(const side of [-1,1]){
+ const w=width(i)
+ for(let y=-623;y<560;y+=9){
+ if(ys.some((v,j)=>Math.abs(v-y)<depth(j)+4))continue
+ const xx=x+side*(w+2.6),z=-y,shop=pick(labels)
+ box(xx+side*1.5,2.6,z,3,5.3,8.95,0x595665)
+ box(xx,2,z,.14,3.6,8.6,0x283845)
+ for(let k=-4;k<=4;k+=2){
+ box(xx-side*.15,1.75,z+k,.23,3.5,.13,steel)
+ box(xx-side*.09,2.8,z+k,.13,.23,1.8,0xffd28e)
+ }
+ box(xx-side*.5,3.5,z,1.4,.18,9,0xddd7c2)
+ board(xx-side*.21,4.48,z,8.9,1.8,-side*pi/2,shop[0])
+ if(rand()<.58){
+ const h=6+rand()*6
+ box(xx-side*.8,h,z,1.95,5.7,.28,steel)
+ for(const d of [-1,1])board(xx-side*.8,h,z+d*.15,1.85,5.6,d===1?0:pi,shop[1])
+ }
+ if(rand()<.42){
+ const px=x+side*(w+.65)
+ box(px,3.4,z,.15,6.8,.15,steel);box(px-side,6.75,z,2.1,.15,.18,steel)
+ box(px-side*2,6.65,z,.85,.16,.42,white)
+ for(let k=-3;k<=3;k+=3)box(px,.54,z+k,.09,1.1,.09,steel)
+ for(let k of [.45,.96])box(px,k,z,.08,.08,6,steel)
+ }
+ }
+}
+for(let j=1;j<ys.length;j+=3){
+ const z=-ys[j]+14
+ box(-14,3.85,z,.2,7.7,.2,steel);box(-10,7.7,z,8,.18,.2,steel)
+ board(-9,7.7,z+.15,7,2.1,0,new T.MeshBasicMaterial({map:paint(512,160,g=>{
+ g.fillStyle='#116352';g.fillRect(0,0,512,160);g.strokeStyle='white';g.lineWidth=5;g.strokeRect(5,5,502,150)
+ g.fillStyle='white';g.font='bold 55px Arial';g.fillText('↑  太子   Prince Edward',24,67,460)
+ g.font='42px Arial';g.fillText('    彌敦道   Nathan Road',28,128,450)
+ })}))
+}
+bake()
+function plate(str,bg,fg){
+ return new T.MeshBasicMaterial({map:paint(256,64,g=>{
+ g.fillStyle=bg;g.fillRect(0,0,256,64);g.fillStyle=fg;g.font='bold 57px Arial';g.textAlign='center';g.fillText(str,128,53,243)
+ })})
+}
+function vehicle(color,bus=false){
+ const group=new T.Group();scene.add(group)
+ const part=(...args)=>box(...args,group)
+ const dark=0x172334
+ if(bus){
+ part(0,2.15,0,2.45,4,10,color)
+ for(let y of [1.8,3.45]){
+ part(0,y,0,2.48,1,10.04,dark)
+ for(let z=-4.7;z<5;z+=1.5)part(0,y,z,2.49,1,.09,steel)
+ }
+ board(0,2.7,5.04,1.9,.5,0,plate('1A   旺角','#111827','#ffb921'),group)
+ }else{
+ part(0,.67,0,1.86,.78,4.54,color)
+ part(0,1.03,0,1.77,.18,4.28,color)
+ part(0,1.32,.08,1.66,.62,2.52,dark)
+ part(0,1.66,.08,1.69,.12,2.55,color)
+ for(let z of [-1.14,.03,1.29])part(0,1.33,z,1.69,.59,.1,color)
+ for(let i of [-1,1]){
+ part(.95*i,1.16,-.96,.24,.14,.21,color)
+ part(.63*i,.8,2.28,.49,.27,.07,0x731628)
+ part(.63*i,.84,2.32,.43,.09,.03,0xff5542)
+ part(.62*i,.82,-2.28,.52,.21,.04,white)
+ }
+ part(0,.44,2.28,1.86,.16,.12,steel);part(0,.97,2.29,1.72,.04,.03,white)
+ }
+ for(const i of [-1,1])for(const j of [-1,1]){
+ const wheel=new T.Mesh(new T.CylinderGeometry(.36,.36,.27,16),materials.tyre??=new T.MeshLambertMaterial({color:0x141620}))
+ wheel.rotation.z=pi/2;wheel.position.set(i*(bus?1.12:.85),.36,j*(bus?3.5:1.45));group.add(wheel)
+ }
+ const shadow=new T.Mesh(plane,new T.MeshBasicMaterial({transparent:true,opacity:.46,color:0x111625}))
+ shadow.rotation.x=-pi/2;shadow.scale.set(bus?2.9:2.2,bus?10.7:4.95,1);shadow.position.y=.07;group.add(shadow)
+ return group
+}
+const traffic=[]
+for(let i=0;i<15;i++){
+ const bus=i%4===0,obj=vehicle(bus?0xf9b443:pick([white,steel,0x2d7890,0xdb5245]),bus)
+ obj.position.set(i%2?2:5.2,0,517-i*76);obj.rotation.y=pi;traffic.push(obj)
+}
+// Original stylised body using the 12 m Hong Kong Enviro500 dimensions.
+function makeDoubleDecker(){
+ const body=new T.Group();scene.add(body)
+ const red=0xd52235,glass=0x172933,trim=0x101c28,silver=0xd6d9d5
+ const part=(...args)=>box(...args,body)
+ function shell(y,h,color,w=2.55,d=12){
+ const r=.16,a=w/2,b=d/2,path=new T.Shape()
+ path.moveTo(-a+r,-b);path.lineTo(a-r,-b);path.quadraticCurveTo(a,-b,a,-b+r)
+ path.lineTo(a,b-r);path.quadraticCurveTo(a,b,a-r,b);path.lineTo(-a+r,b)
+ path.quadraticCurveTo(-a,b,-a,b-r);path.lineTo(-a,-b+r);path.quadraticCurveTo(-a,-b,-a+r,-b)
+ const m=new T.Mesh(new T.ExtrudeGeometry(path,{depth:h,bevelEnabled:false,curveSegments:5}),new T.MeshLambertMaterial({color}))
+ m.rotation.x=-pi/2;m.position.y=y;body.add(m)
+ }
+ shell(.22,.91,red);shell(1.13,1.22,glass);shell(2.35,.52,red)
+ shell(2.87,1.24,glass);shell(4.11,.16,red);shell(4.27,.13,silver,2.25,11.5)
+ const dest=plate('K8  太子  Prince Edward','#101618','#ffbd37')
+ board(0,2.61,-6.015,2.23,.49,pi,dest,body)
+ board(0,2.61,6.015,2.23,.49,0,dest,body)
+ board(0,.51,6.015,.77,.2,0,plate('KL  0826','#ffd033','#141821'),body)
+ board(0,.5,-6.015,.71,.19,pi,plate('KL  0826','#fffef4','#141821'),body)
+ board(0,1.74,6.015,2.13,1.04,0,new T.MeshBasicMaterial({map:paint(512,250,g=>{
+ g.fillStyle='#b11729';g.fillRect(0,0,512,250);g.textAlign='center';g.fillStyle='#fff2ce'
+ g.font='bold 78px sans-serif';g.fillText('九 龍 城 巴',256,99)
+ g.font='bold 44px Arial';g.fillText('KOWLOON BUS',256,161)
+ g.font='30px Arial';g.fillText('ENVIRO500   /   K8',256,220)
+ })}),body)
+ for(let j=0;j<7;j++)part(0,.71+j*.055,6.009,1.55,.028,.02,trim)
+ for(let j=0;j<12;j++)part(0,4.405,1+j*.27,1.54,.02,.09,steel)
+ const wheels=[]
+ for(const side of [-1,1]){
+ const X=side*1.28
+ for(const h of [1.73,3.49]){
+ for(let j=0;j<9;j++){
+ const z=-5.25+j*1.31
+ part(X,h,z,.016,1.22,.052,trim)
+ part(X,h+.31,z+.62,.012,.047,1.16,0x557184)
+ }
+ part(X,h+.36,0,.018,.043,11.65,trim)
+ }
+ part(X,1.07,0,.022,.06,11.65,0xffcc76)
+ part(X,2.86,0,.022,.046,11.6,silver)
+ part(side*1.14,2.21,-6.05,.64,.063,.07,trim)
+ part(side*1.43,1.97,-6.05,.18,.54,.16,trim)
+ part(side*1.42,1.98,-5.96,.145,.43,.03,0x8ca1ae)
+ part(side*.84,.74,-6.01,.54,.28,.03,trim)
+ part(side*.84,.77,-6.035,.43,.1,.035,0xfff7da)
+ part(side*1,.81,6.02,.2,.74,.05,trim)
+ for(let j=0;j<4;j++)part(side*1,.56+j*.16,6.06,.135,.096,.04,[white,0xff2422,0xff3022,gold][j])
+ for(const z of [-3.6,2,3.5]){
+ const pivot=new T.Group();pivot.position.set(side*1.17,.485,z);body.add(pivot)
+ for(const [radius,depth,col] of [[.49,.26,0x11151b],[.31,.275,silver],[.235,.29,steel],[.12,.31,silver]]){
+ const disk=new T.Mesh(new T.CylinderGeometry(radius,radius,depth,24),new T.MeshLambertMaterial({color:col}))
+ disk.rotation.z=pi/2;pivot.add(disk)
+ }
+ box(side*.16,0,0,.015,.45,.046,silver,pivot);wheels.push(pivot)
+ }
+ }
+ for(const z of [-4.85,-.18]){
+ part(-1.3,1.31,z,.04,2.16,1.5,trim)
+ for(const k of [-1,1]){
+ part(-1.33,1.37,z+k*.36,.02,1.81,.62,0x354b56)
+ part(-1.35,1.31,z+k*.36,.02,.04,.61,gold)
+ }
+ }
+ const shade=new T.Mesh(plane,new T.MeshBasicMaterial({color:0x111625,transparent:true,opacity:.51}))
+ shade.rotation.x=-pi/2;shade.position.y=.075;shade.scale.set(2.95,12.4,1);body.add(shade)
+ body.userData.wheels=wheels
+ return body
+}
+const player=makeDoubleDecker()
+const stops=[[-470,'Yau Ma Tei','油麻地'],[-260,'Soy Street','豉油街'],[-54,'Mong Kok','旺角'],[241,'Bute Street','弼街'],[468,'Prince Edward','太子']]
+const zones=[]
+for(const [y,name,zh] of stops){
+ const group=new T.Group();scene.add(group)
+ box(-14,1.55,-y,.14,3.1,.14,steel)
+ board(-14,3.08,-y,1.2,1,0,plate('K8','#b5232b','white'))
+ box(-15,2.8,-y-4,2.8,.18,7,0x088477)
+ for(let k of [-1,-7])box(-15.6,1.4,-y+k,.17,2.8,.16,steel)
+ const mat=new T.MeshBasicMaterial({color:0xffca26,transparent:true,opacity:.34})
+ const zone=new T.Mesh(plane,mat);zone.rotation.x=-pi/2;zone.scale.set(4.7,22,1);zone.position.set(-10.45,.09,-y);group.add(zone)
+ for(let k of [-1,1]){
+ box(-10.45+k*2.32,.095,-y,.12,.025,22,gold,group)
+ box(-10.45,.095,-y+k*11,4.7,.025,.12,gold,group)
+ }
+ board(-10.45,6,-y,5,1.38,0,plate('▼  '+zh,'#ffcc35','#151f2b'),group)
+ zones.push(group)
+}
+bake()
+const keys=new Set(),menu=$('menu')
+let x,y,angle,v,stop,boarding,passengers,view=1,finished=false
+const rows=stops.map(([,en,zh])=>{
+ const row=document.createElement('li'),label=document.createElement('span')
+ label.textContent=zh;row.append(en,label);$('route').append(row)
+ return row
+})
+function showStops(open){
+ $('route').hidden=!open
+ $('routeToggle').setAttribute('aria-expanded',String(open))
+ $('routeToggle').textContent=open?'Stops ▴':'Stops ▾'
+}
+showStops(innerHeight>=590)
+$('routeToggle').onclick=()=>showStops($('route').hidden)
+function markStops(){
+ rows.forEach((row,i)=>{
+  row.className=i<stop?'done':i===stop?'active':''
+  row.setAttribute('aria-current',i===stop?'step':'false')
+ })
+}
+function guide(goal,distance,inside){
+ const bearing=Math.atan2(-10.45-x,goal-y)-angle
+ const arrow=$('bearing')
+ arrow.style.transform=inside?'none':'rotate('+bearing+'rad)'
+ arrow.textContent=inside?'✓':'↑'
+ $('dist').textContent=inside?(boarding?'At stop':'Stop here'):Math.round(distance)+' m'
+}
+function restart(){
+ x=-11;y=-575;v=0;angle=0;stop=0;boarding=0;passengers=0;finished=false;keys.clear()
+ markStops();menu.close();$('heading').textContent='Service paused';$('resume').textContent='Resume'
+}
+function pause(){
+ keys.clear()
+ if(menu.open){if(finished)restart();else menu.close()}
+ else menu.showModal()
+}
+$('pause').onclick=$('resume').onclick=pause
+$('reset').onclick=restart
+$('camera').onclick=()=>view=(view+1)%4
+menu.oncancel=e=>{e.preventDefault();pause()}
+const key=e=>({arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'}[e.key.toLowerCase()]||e.key.toLowerCase())
+onkeydown=e=>{
+ if(e.repeat)return
+ const k=key(e)
+ if(k==='p')pause()
+ else if(k==='r')restart()
+ else if(!menu.open){
+ if(k==='c')$('camera').click()
+ if(k===' ')e.preventDefault()
+ keys.add(k)
+ }
+}
+onkeyup=e=>keys.delete(key(e))
+onblur=()=>keys.clear()
+for(const b of document.querySelectorAll('[data-key]')){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);b.classList.add('on')}
+ b.onlostpointercapture=b.onpointerup=b.onpointercancel=()=>{keys.delete(b.dataset.key);b.classList.remove('on')}
+}
+function roadAt(a,b){
+ return (b>=-613&&b<=538&&xs.some((q,i)=>Math.abs(q-a)<width(i)))||
+ (a>=-137&&a<=124&&ys.some((q,i)=>Math.abs(q-b)<depth(i)))
+}
+function fits(a,b,r){
+ for(let i of [-1.275,1.275])for(let j of [-6,-3,0,3,6]){
+ const X=a+i*Math.cos(r)+j*Math.sin(r),Y=b+j*Math.cos(r)-i*Math.sin(r)
+ if(!roadAt(X,Y))return false
+ }
+ return true
+}
+const clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
+function drive(dt){
+ let input=Number(keys.has('w'))-Number(keys.has('s'))
+ if(boarding>0&&v===0&&input===-1)input=0
+ if(keys.has(' ')||!input||input*v<0){
+ const decel=keys.has(' ')?10:input?6:1.4
+ v=Math.sign(v)*Math.max(0,Math.abs(v)-dt*decel)
+ }else v=clamp(v+dt*input*3.4,-5,19)
+ const steering=Number(keys.has('d'))-Number(keys.has('a'))
+ const next=angle+steering*dt*clamp(v/7,-.95,.95)
+ const X=x+Math.sin(next)*dt*v,Y=y+Math.cos(next)*dt*v
+ if(fits(X,Y,next)){x=X;y=Y;angle=next}
+ else if(fits(X,Y,angle)){x=X;y=Y}
+ else v=0
+ for(const obj of traffic){
+ obj.position.z+=dt*9
+ if(obj.position.z>628)obj.position.z-=1140
+ }
+}
+function minimap(goal){
+ const g=$('map').getContext('2d')
+ g.fillStyle='#142332';g.fillRect(0,0,404,364)
+ g.save();g.translate(202-x*1.5,246+y*1.5);g.scale(1.5,1.5)
+ g.fillStyle='#42505c'
+ xs.forEach((a,i)=>g.fillRect(a-width(i),-540,2*width(i),1160))
+ ys.forEach((b,i)=>g.fillRect(-137,-b-depth(i),265,depth(i)*2))
+ g.fillStyle='#ffcd42';g.fillRect(-12,-goal,5,goal-y);g.beginPath();g.arc(-10,-goal,8,0,2*pi);g.fill()
+ g.translate(x,-y);g.rotate(angle);g.fillStyle='#60ede6';g.strokeStyle='#132336';g.lineWidth=2
+ g.beginPath();g.moveTo(0,-13);g.lineTo(10,10);g.lineTo(0,6);g.lineTo(-10,10);g.closePath();g.fill();g.stroke();g.restore()
+ g.fillStyle='white';g.font='bold 22px Arial';g.fillText('MONG KOK   旺角',20,34);g.fillText('↑ N',345,34)
+}
+let last=0
+function frame(t){
+ requestAnimationFrame(frame)
+ let dt=Math.min((t-last)/1000,.09);last=t
+ if(menu.open)return
+ if(!boarding)for(let i=0;i<4;i++)drive(dt/4)
+ const [goal,name,zh]=stops[stop],distance=Math.hypot(x+10.45,y-goal)
+ const inside=Math.abs(y-goal)<6.2&&Math.abs(x+10.45)<1.37
+ const still=inside&&Math.abs(v)<.35
+ if(still)v=0
+ boarding=still?boarding+dt:0
+ const service=passengerService()
+ zones.forEach((z,i)=>{z.visible=i===stop;z.children.at(-1).visible=goal-y>10})
+ $('target').textContent=name+'  '+zh
+ guide(goal,distance,inside)
+ $('sub').textContent='Stop '+(stop+1)+' / 5   •   '+service.count+' on board'
+ $('speed').textContent=Math.round(Math.abs(v)*3.6)
+ $('street').textContent=xnames[xs.findIndex((q,i)=>Math.abs(q-x)<width(i))]||'Side road'
+ $('gear').textContent=v<0?'R':'D'
+ $('fill').style.width=Math.abs(v)/19*100+'%'
+ $('note').hidden=distance>36&&y<goal
+ $('note').textContent=still?service.message:inside?'Brake to board':y>goal+6?'Reverse to the stop':distance<10?'Move into the yellow bay':'Slow down  •  Bus stop ahead'
+ player.position.set(x,0,-y);player.rotation.y=-angle
+ const back=view===0?18:26
+ cam.position.set(x-Math.sin(angle)*back,view===0?6.5:view===1?2.4:15,-y+Math.cos(angle)*back)
+ cam.lookAt(x+Math.sin(angle)*13,view===0?1.8:view===1?2:0,-y-Math.cos(angle)*13)
+ if(view===2){
+ const offset=new T.Vector3(7.6,3.15,-12.8).applyQuaternion(player.quaternion)
+ cam.position.copy(player.position).add(offset);cam.lookAt(x,2,y*-1)
+ }
+ for(const wheel of player.userData.wheels)wheel.rotation.x-=v*dt/.49
+ updateCab(dt,service)
+ for(const m of signs)m.visible=Math.abs(m.position.z+y)<155&&Math.abs(m.position.x-x)<100
+ minimap(goal);renderer.render(scene,cam)
+ if(boarding>=service.duration){
+ passengers=service.count;boarding=0
+ stop++;markStops()
+ if(stop===stops.length){
+ $('target').textContent='Route complete';$('dist').textContent='Arrived';$('sub').textContent=passengers+' on board';$('note').hidden=true
+ finished=true;$('heading').textContent='Route complete • 10 passengers served';$('resume').textContent='Drive again';pause()
+ }
+ }
+}
+
+
