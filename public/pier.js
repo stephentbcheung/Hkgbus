@@ -44,6 +44,7 @@ function createWaterfront(){
  hull(0,6.2,0,35,.4,10.5,teal);hull(0,7.2,0,7,1.8,6,cream)
  hull(0,8.8,0,2,2,2,0x164e41)
  board(0,4,-5.05,12,1.3,Math.PI,plate('★  STAR FERRY  ★','#006753','white'),ferry)
+ if(!texturedFerry){
  for(let j=0;j<8;j++)post(-590+6*j,2.6,2759,.4,5.2,.4,teal)
  post(-569,5.4,2759,46,.55,8,teal)
  board(-550,4.4,2758,8.4,1.8,-Math.PI/2,plate('天星小輪  STAR FERRY','#106448','white'))
@@ -65,6 +66,7 @@ function createWaterfront(){
   const a=k*pi/2
   board(3.73*Math.sin(a),25,3.73*Math.cos(a),5.3,5.3,a,clockMat,tower)
   for(const h of [13,33])board(3.75*Math.sin(a),h,3.75*Math.cos(a),2,h===13?8:4,a,new T.MeshBasicMaterial({color:0x493e38}),tower)
+ }
  }
  bake()
 }

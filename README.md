@@ -38,3 +38,11 @@ The generated map is included in public/kowloon-map.js. To regenerate it, instal
     python tools/build_kowloon.py CENTERLINE.gml buildings.zip public/kowloon-map.js
 
 Use the Transport Department [road centreline GML](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2/resource/bd8d591d-c7c0-474b-bee9-df644b840f8c) and Lands Department Building GeoJSON ZIP linked above. The optional --bounds argument accepts west, south, east and north in the game's local metres. Elevated and underground road records are skipped.
+
+## Star Ferry Open3Dhk preview
+
+Add ?open3d to the game URL to load four textured models adapted from Lands Department Open3Dhk sheet 11-SW-4D, © HKSAR Government. See the [source and downloads](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models/resource/851ac7c6-9f54-4e9a-9bc6-6e3a2bc03220). The models are simplified for display with smaller textures and local coordinates. The rest of the map uses the usual building footprints and estimated road surfaces.
+
+The included asset pack can be regenerated from the sheet's glTF archive with NumPy and Pillow.
+
+    python tools/pack_ferry_models.py 11-SW-4D.zip public/ferry-models.js

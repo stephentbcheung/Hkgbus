@@ -128,7 +128,10 @@ const plane=new T.PlaneGeometry()
 function board(x,y,z,w,h,rot,mat,parent=scene){
  const m=new T.Mesh(plane,mat);m.scale.set(w,h,1);m.rotation.y=rot;m.position.set(x,y,z);parent.add(m)
 }
-if(star)createWaterfront()
+if(star){
+ createWaterfront()
+ if(texturedFerry)addFerryModels(ferryModels)
+}
 else{
 for(const [i,x] of xs.entries())for(const side of [-1,1]){
  const w=width(i)
