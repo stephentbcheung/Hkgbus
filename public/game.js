@@ -217,6 +217,7 @@ for(let i=0;i<(star?0:15);i++){
  const bus=i%4===0,obj=vehicle(bus?0xf9b443:pick([white,steel,0x2d7890,0xdb5245]),bus)
  obj.position.set(i%2?2:5.2,0,517-i*76);obj.rotation.y=pi;traffic.push(obj)
 }
+const oncoming=star?makeSalisburyTraffic():null
 // Original stylised body using the 12 m Hong Kong Enviro500 dimensions.
 function makeDoubleDecker(){
  const body=new T.Group();scene.add(body)
@@ -388,6 +389,7 @@ function freeDrive(completed=false){
 }
 $('freeStart').onclick=()=>freeDrive()
 function restart(){
+ oncoming?.reset()
  free=false;freeNotice=0;document.body.classList.remove('free')
  $('freeStart').hidden=false;$('freeHelp').hidden=true;$('tripHelp').hidden=false
  $('route').scrollTop=0
@@ -496,12 +498,15 @@ function drive(dt){
  const steering=pad.steer||Number(keys.has('d'))-Number(keys.has('a'))
  const next=angle+steering*dt*clamp(v/7,-.95,.95)
  const X=x+Math.sin(next)*dt*v,Y=y+Math.cos(next)*dt*v
- if(ferryCollisions?.blocks(x,y,angle,X,Y,next)){
+ if(oncoming?.blocks(X,Y,next)){
+  v=0;notice='Oncoming traffic';noticeTime=1.25
+ }else if(ferryCollisions?.blocks(x,y,angle,X,Y,next)){
   v=0;notice='Obstacle ahead';noticeTime=1.25
  }else if(star||free||fits(X,Y,next)){x=X;y=Y;angle=next}
  else if(fits(X,Y,angle)){x=X;y=Y}
  else v=0
  }
+ oncoming?.update(dt,x,y,angle)
  for(const obj of traffic){
  obj.position.z+=dt*9
  if(obj.position.z>628)obj.position.z-=1140
