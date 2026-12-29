@@ -62,6 +62,36 @@ function createSurveyMap(data){
    active.delete(key)
   }
  }
+ // Match the stop to the nearby carriageway that runs in its service direction.
+ function alignStop(stop){
+  const y=-stop.z,fx=Math.sin(stop.a),fy=Math.cos(stop.a)
+  const tx=Math.floor(stop.x/data.size),ty=Math.floor(y/data.size)
+  let best,score=Infinity
+  for(let a=tx-1;a<=tx+1;a++)for(let b=ty-1;b<=ty+1;b++){
+   const tile=data.tiles[a+','+b]
+   if(!tile)continue
+   for(const [ax,ay,bx,by,width] of tile[0]){
+    const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)
+    if(len<1)continue
+    const dot=(dx*fx+dy*fy)/len
+    if(Math.abs(dot)<.62)continue
+    const tx=dx/len*Math.sign(dot),ty=dy/len*Math.sign(dot)
+    const fraction=Math.max(0,Math.min(1,((stop.x-ax)*dx+(y-ay)*dy)/(len*len)))
+    const px=ax+dx*fraction,py=ay+dy*fraction
+    const side=(stop.x-px)*ty-(y-py)*tx
+    const distance=Math.hypot(stop.x-px,y-py)
+    if(distance>28)continue
+    // Official stop points are usually on the left edge of the through carriageway.
+    const rank=distance+Math.max(0,side+.2)*2+(1-Math.abs(dot))*5
+    if(rank>=score)continue
+    score=rank
+    const inset=1.85,edge=width/2
+    best={x:px-ty*(edge-inset),z:-(py+tx*(edge-inset)),
+     a:Math.atan2(tx,ty),curb:-inset}
+   }
+  }
+  return best||{...stop,curb:-2}
+ }
  function draw(g,x,y){
   const scale=.86
   g.save();g.translate(202-x*scale,206+y*scale);g.scale(scale,scale)
@@ -74,5 +104,5 @@ function createSurveyMap(data){
   g.stroke()
   g.restore()
  }
- return {update,draw}
+ return {update,draw,alignStop}
 }

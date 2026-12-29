@@ -146,7 +146,8 @@ function passengerService(dt){
   if(complete)boarding=0
   return {count:0,complete:false,message:''}
  }
- const curb=star?-3.7-stopOffset(stops[stop][0]).side:-14.15-x
+ const goal=stops[stop][0]
+ const curb=star?stopPose(goal).curb-.55-stopOffset(goal).side:-14.15-x
  people.forEach((p,i)=>{
   const gettingOn=i>=entered&&i<entered+demand[0]
   const gettingOff=i>=departed&&i<departed+demand[1]
@@ -157,7 +158,7 @@ function passengerService(dt){
   if(gettingOn||gettingOff){
    const j=i-(gettingOn?entered:departed)
    const t=unit(((gettingOn?front:exit).time-j*1.15)/3.1)
-   const spot=star?pier.pose(stops[stop][0]+3+j*.82,-3.7):{x:-14.15,z:-stops[stop][0]-3-j*.82}
+   const spot=star?stopPoint(goal,stopPose(goal).curb-.85,3+j*.82):{x:-14.15,z:-goal-3-j*.82}
    const wait=vestibule.worldToLocal(new T.Vector3(spot.x,0,spot.z))
    const path=gettingOn?[
     [wait.x,0,wait.z],[curb,0,-3.8],[-1.52,.06,-3.8],[-.86,.36,-3.8],[-.14,.36,-3.7],

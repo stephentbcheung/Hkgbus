@@ -283,22 +283,34 @@ function makeDoubleDecker(){
 }
 const player=makeDoubleDecker()
 const stops=star?pier.stops:[[-470,'Yau Ma Tei','油麻地'],[-260,'Soy Street','豉油街'],[-54,'Mong Kok','旺角'],[241,'Bute Street','弼街'],[468,'Prince Edward','太子']]
+const stopPoses=star?new Map(stops.map(([goal])=>[goal,survey.alignStop(pier.pose(goal))])):null
 const zones=[]
 for(const [y,name,zh] of stops){
  const group=new T.Group();scene.add(group)
  const base=new T.Group();scene.add(base)
- if(star){const pt=pier.pose(y);base.rotation.y=-pt.a;base.position.set(pt.x,0,pt.z);const shift=new T.Vector3(10.45,0,y).applyQuaternion(base.quaternion);base.position.add(shift);group.position.copy(base.position);group.rotation.copy(base.rotation)}
- box(-14,1.55,-y,.14,3.1,.14,steel,base)
- board(-14,3.08,-y,1.2,1,0,plate(routeNumber,'#b5232b','white'),base)
- box(-15,2.8,-y-4,2.8,.18,7,0x088477,base)
- for(let k of [-1,-7])box(-15.6,1.4,-y+k,.17,2.8,.16,steel,base)
- const mat=new T.MeshBasicMaterial({color:0xffca26,transparent:true,opacity:.34})
- const zone=new T.Mesh(plane,mat);zone.rotation.x=-pi/2;zone.scale.set(4.7,22,1);zone.position.set(-10.45,.09,-y);group.add(zone)
- for(let k of [-1,1]){
- box(-10.45+k*2.32,.095,-y,.12,.025,22,gold,group)
- box(-10.45,.095,-y+k*11,4.7,.025,.12,gold,group)
+ const bay=stopPose(y)
+ for(const parent of [base,group]){
+  parent.position.set(bay.x,0,bay.z);parent.rotation.y=-bay.a
  }
- board(-10.45,6,-y,5,1.38,0,plate('▼  '+zh,'#ffcc35','#151f2b'),group)
+ const curb=bay.curb
+ const shelter=curb-1.94
+ if(star){
+  box(curb-1.75,.025,0,3.5,.05,22,0xc3bdb0,base)
+  box(curb-.09,.07,0,.18,.14,22,0xe2d9cb,base)
+ }
+ box(curb-.65,1.55,-3,.14,3.1,.14,steel,base)
+ board(curb-.65,3.08,-3,1.2,1,0,plate(routeNumber,'#b5232b','white'),base)
+ box(shelter,2.8,-3,2.2,.18,7,0x088477,base)
+ for(const z of [0,-6])box(shelter-.65,1.4,z,.17,2.8,.16,steel,base)
+ const mat=new T.MeshBasicMaterial({color:0xffca26,transparent:true,opacity:.34})
+ const bayWidth=star?3.25:4.7
+ const zone=new T.Mesh(plane,mat)
+ zone.rotation.x=-pi/2;zone.scale.set(bayWidth,22,1);zone.position.y=.092;group.add(zone)
+ for(const sign of [-1,1]){
+  box(sign*(bayWidth/2-.06),.095,0,.12,.025,22,gold,group)
+  box(0,.095,sign*11,bayWidth,.025,.12,gold,group)
+ }
+ board(curb-1.65,4.1,-6,4.6,1.2,0,plate('▼  '+zh,'#ffcc35','#151f2b'),group)
  zones.push(group)
 }
 bake()
@@ -324,8 +336,12 @@ function markStops(){
  })
 }
 function stopPose(goal){
- const p=star?pier.pose(goal):{x:-10.45,z:-goal,a:0}
+ const p=star?(stopPoses.get(goal)||{...pier.pose(goal),curb:-1.85}):{x:-10.45,z:-goal,a:0,curb:-3.25}
  return p
+}
+function stopPoint(goal,lateral,forward){
+ const p=stopPose(goal),sin=Math.sin(p.a),cos=Math.cos(p.a)
+ return {x:p.x+lateral*cos+forward*sin,z:p.z+lateral*sin-forward*cos}
 }
 function placeAtStop(goal){
  const p=stopPose(goal)
