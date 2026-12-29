@@ -90,7 +90,9 @@ function resetDoors(){
  for(const d of doors)Object.assign(d,{open:false,fraction:0,time:0})
 }
 function atBay(){
- return !free&&!finished&&Math.abs(y-stops[stop][0])<6.2&&Math.abs(x+10.45)<1.37&&Math.cos(angle)>.98
+ if(free||finished)return false
+ const offset=stopOffset(stops[stop][0])
+ return Math.abs(offset.forward)<6.2&&Math.abs(offset.side)<1.37&&Math.cos(offset.heading)>.98
 }
 function toggleDoor(i){
  if(menu.open||finished)return
@@ -144,7 +146,7 @@ function passengerService(dt){
   if(complete)boarding=0
   return {count:0,complete:false,message:''}
  }
- const curb=-14.15-x
+ const curb=star?-3.7-stopOffset(stops[stop][0]).side:-14.15-x
  people.forEach((p,i)=>{
   const gettingOn=i>=entered&&i<entered+demand[0]
   const gettingOff=i>=departed&&i<departed+demand[1]
@@ -278,6 +280,6 @@ function updateCab(dt,service){
 }
 restart()
 if(new URLSearchParams(location.search).has('free')){
- y=stops.at(-1)[0];freeDrive()
+ placeAtStop(stops.at(-1)[0]);freeDrive()
 }
 requestAnimationFrame(frame)

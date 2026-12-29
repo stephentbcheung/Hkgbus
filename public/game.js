@@ -53,6 +53,7 @@ const facades=['#d5c6b1','#aca8a6','#c28571','#84a4aa','#c6b89a','#d6cfbd','#98a
  map.wrapS=map.wrapT=T.RepeatWrapping
  return {map,pos:[],uv:[]}
 })
+if(!star){
 for(const [height,ring] of blocks){
  const {map,pos,uv}=pick(facades)
  for(let i=0;i<ring.length;i++){
@@ -68,9 +69,12 @@ for(const {map,pos,uv} of facades){
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
  scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({map,side:T.DoubleSide})))
 }
+}
 const road=0x424452,white=0xf1eee0,gold=0xffbd29,steel=0x384252
 const pier=star?makePierRoute(T):null
-{
+const survey=star?createSurveyMap(surveyData):null
+const stopArrows=star?createStopArrows(surveyData):null
+if(!star){
 box(0,-.23,0,850,.4,1800,0xbcb4ad)
 for(const [i,x] of xs.entries()){
  const w=width(i)
@@ -125,7 +129,7 @@ function board(x,y,z,w,h,rot,mat,parent=scene){
  const m=new T.Mesh(plane,mat);m.scale.set(w,h,1);m.rotation.y=rot;m.position.set(x,y,z);parent.add(m)
 }
 if(star)createWaterfront()
-{
+else{
 for(const [i,x] of xs.entries())for(const side of [-1,1]){
  const w=width(i)
  for(let y=-623;y<560;y+=9){
@@ -204,7 +208,7 @@ function vehicle(color,bus=false){
  return group
 }
 const traffic=[]
-for(let i=0;i<15;i++){
+for(let i=0;i<(star?0:15);i++){
  const bus=i%4===0,obj=vehicle(bus?0xf9b443:pick([white,steel,0x2d7890,0xdb5245]),bus)
  obj.position.set(i%2?2:5.2,0,517-i*76);obj.rotation.y=pi;traffic.push(obj)
 }
@@ -319,21 +323,32 @@ function markStops(){
   row.setAttribute('aria-current',i===stop?'step':'false')
  })
 }
+function stopPose(goal){
+ const p=star?pier.pose(goal):{x:-10.45,z:-goal,a:0}
+ return p
+}
+function placeAtStop(goal){
+ const p=stopPose(goal)
+ x=p.x;y=-p.z;angle=p.a
+}
+function stopOffset(goal){
+ const p=stopPose(goal),dx=x-p.x,dy=y+p.z
+ return {forward:dx*Math.sin(p.a)+dy*Math.cos(p.a),
+  side:dx*Math.cos(p.a)-dy*Math.sin(p.a), heading:angle-p.a}
+}
 function guide(goal,distance,inside){
- const bearing=star&&goal>y+12?pier.pose(Math.min(goal,y+38)).a-pier.pose(y).a-angle:Math.atan2(-10.45-x,goal-y)-angle
+ const p=stopPose(goal)
+ const bearing=Math.atan2(p.x-x,-p.z-y)-angle
  const arrow=$('bearing')
  arrow.style.transform=inside?'none':'rotate('+bearing+'rad)'
  arrow.textContent=inside?'✓':'↑'
  $('dist').textContent=inside?(boarding?'At stop':'Stop here'):Math.round(distance)+' m'
 }
 function busPose(){
- return star&&!free?pier.pose(y,x+10.45):{x,z:-y,a:0}
+ return {x,z:-y,a:0}
 }
 function freeDrive(completed=false){
  if(free||boarding)return
- // Switch from lane distance to world coordinates without moving the bus.
- const here=busPose()
- x=here.x;y=-here.z;angle+=here.a
  free=true;freeNotice=completed?4:0
  document.body.classList.add('free')
  releaseControls();resetDoors()
@@ -357,7 +372,8 @@ function restart(){
  $('route').scrollTop=0
  releaseControls();pad.reverse=false;steer=0
  resetDoors()
- x=star?-10.45:-11;y=star?stops[0][0]:-575;v=0;angle=0;stop=0;boarding=0;passengers=0;finished=false;keys.clear()
+ if(star)placeAtStop(stops[0][0]);else{x=-11;y=-575;angle=0}
+ v=0;stop=0;boarding=0;passengers=0;finished=false;keys.clear()
  markStops();menu.close();$('heading').textContent='Service paused';$('resume').textContent='Resume'
 }
 function pause(){
@@ -441,7 +457,6 @@ function roadAt(a,b){
  (a>=-137&&a<=124&&ys.some((q,i)=>Math.abs(q-b)<depth(i)))
 }
 function fits(a,b,r){
- if(star)return b>=7&&b<=pier.length-7&&a>=-11.55&&a<=2.05
  for(let i of [-1.275,1.275])for(let j of [-6,-3,0,3,6]){
  const X=a+i*Math.cos(r)+j*Math.sin(r),Y=b+j*Math.cos(r)-i*Math.sin(r)
  if(!roadAt(X,Y))return false
@@ -450,7 +465,7 @@ function fits(a,b,r){
 }
 const clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 function drive(dt){
- if(!boarding&&(free||!(star&&stop===0))){
+ if(!boarding){
  let input=pad.gas?(pad.reverse?-1:1):Number(keys.has('w'))-Number(keys.has('s'))
  if(boarding>0&&v===0&&input===-1)input=0
  if(pad.brake||keys.has(' ')||!input||input*v<0){
@@ -458,21 +473,13 @@ function drive(dt){
  v=Math.sign(v)*Math.max(0,Math.abs(v)-dt*decel)
  }else v=clamp(v+dt*input*3.4,-5,19)
  const steering=pad.steer||Number(keys.has('d'))-Number(keys.has('a'))
- const turn=angle+steering*dt*clamp(v/7,-.95,.95)
- const next=star&&!free?clamp(turn*(steering?1:Math.exp(-dt*4)),-.42,.42):turn
+ const next=angle+steering*dt*clamp(v/7,-.95,.95)
  const X=x+Math.sin(next)*dt*v,Y=y+Math.cos(next)*dt*v
- if(free||fits(X,Y,next)){x=X;y=Y;angle=next}
+ if(star||free||fits(X,Y,next)){x=X;y=Y;angle=next}
  else if(fits(X,Y,angle)){x=X;y=Y}
- else if(star&&Y>=7&&Y<=pier.length-7){angle=0;y=Y;v*=.92}
  else v=0
  }
  for(const obj of traffic){
- if(star){
-  obj.userData.s=(obj.userData.s??(traffic.indexOf(obj)*174+190))-dt*9
-  if(obj.userData.s<35)obj.userData.s=pier.length-5
-  const pt=pier.pose(obj.userData.s,8.3)
-  obj.position.set(pt.x,0,pt.z);obj.rotation.y=pi-pt.a;continue
- }
  obj.position.z+=dt*9
  if(obj.position.z>628)obj.position.z-=1140
  }
@@ -503,19 +510,20 @@ function localMap(g){
 function minimap(goal){
  const g=$('map').getContext('2d')
  g.fillStyle='#142332';g.fillRect(0,0,404,364)
- if(free)return localMap(g)
  if(star){
-  const a=pier.pose(y,x+10.45)
-  g.save();g.translate(202,245);g.rotate(-a.a-angle)
-  g.beginPath()
-  for(let d=Math.max(0,y-120);d<Math.min(pier.length,y+240);d+=2){
-   const pt=pier.pose(d);g.lineTo((pt.x-a.x)*1.5,(pt.z-a.z)*1.5)
+  survey.draw(g,x,y)
+  const scale=.86
+  if(!free){
+   const p=stopPose(goal)
+   g.fillStyle='#ffd459';g.beginPath()
+   g.arc(202+(p.x-x)*scale,206+(p.z+y)*scale,7,0,2*pi);g.fill()
   }
-  for(const [w,c] of [[26,'#42505c'],[4,'#ffcd42']]){g.lineWidth=w;g.strokeStyle=c;g.stroke()}
-  const pt=pier.pose(goal);g.beginPath();g.arc((pt.x-a.x)*1.5,(pt.z-a.z)*1.5,9,0,2*pi);g.fillStyle='#ffcd42';g.fill()
-  g.restore();g.fillStyle='#60ede6';g.beginPath();g.moveTo(202,226);g.lineTo(216,259);g.lineTo(188,259);g.fill()
-  g.fillStyle='white';g.font='bold 22px Arial';g.fillText(y<1400?'TSIM SHA TSUI':'NATHAN ROAD',18,32);return
+  g.save();g.translate(202,206);g.rotate(angle);g.fillStyle='#67ffdc'
+  g.beginPath();g.moveTo(0,-16);g.lineTo(12,12);g.lineTo(-12,12);g.fill();g.restore()
+  g.fillStyle='white';g.font='bold 25px Arial';g.fillText('↑ N',337,36)
+  return
  }
+ if(free)return localMap(g)
  g.save();g.translate(202-x*1.5,246+y*1.5);g.scale(1.5,1.5)
  g.fillStyle='#42505c'
  xs.forEach((a,i)=>g.fillRect(a-width(i),-540,2*width(i),1160))
@@ -531,20 +539,21 @@ function frame(t){
  let dt=Math.min((t-last)/1000,.09);last=t
  if(menu.open)return
  for(let i=0;i<4;i++)drive(dt/4)
- const [goal,name,zh]=free?[0,"",""]:stops[stop],distance=Math.hypot(x+10.45,y-goal)
+ const [goal,name,zh]=free?[0,"",""]:stops[stop]
+ const offset=stopOffset(goal),distance=Math.hypot(offset.forward,offset.side)
  const inside=!free&&atBay()
  const still=inside&&Math.abs(v)<.15&&((!pad.gas&&!keys.has('w')&&!keys.has('s'))||boarding)
  if(still)v=0
 
  const service=passengerService(dt)
  if(!free){
- zones.forEach((z,i)=>{z.visible=i===stop;z.children.at(-1).visible=goal-y>10})
+ zones.forEach((z,i)=>{z.visible=i===stop;z.children.at(-1).visible=offset.forward< -10})
  $('target').textContent=name+'  '+zh
  guide(goal,distance,inside)
  $('sub').textContent='Stop '+(stop+1)+' / '+stops.length+'   •   '+service.count+' on board'
  }
  $('speed').textContent=Math.round(Math.abs(v)*3.6)
- $('street').textContent=star?(y<410?'Salisbury Rd':'Nathan Rd'):xnames[xs.findIndex((q,i)=>Math.abs(q-x)<width(i))]||'Side road'
+ $('street').textContent=star?(y< -2640?'Salisbury Rd':'Kowloon'):xnames[xs.findIndex((q,i)=>Math.abs(q-x)<width(i))]||'Side road'
  $('gear').textContent=v<0?'R':'D'
  $('fill').style.width=Math.abs(v)/19*100+'%'
  if(free){
@@ -555,8 +564,8 @@ function frame(t){
   $('note').hidden=noticeTime<=0&&freeNotice<=0
   $('note').textContent=noticeTime>0?notice:'Route complete • Keep driving'
  }else{
- $('note').hidden=noticeTime<=0&&distance>36&&y<goal
- $('note').textContent=(still||noticeTime>0)?service.message:inside?'Brake to board':y>goal+6?'Reverse to the stop':distance<10?'Move into the yellow bay':'Slow down  •  Bus stop ahead'
+ $('note').hidden=noticeTime<=0&&distance>36
+ $('note').textContent=(still||noticeTime>0)?service.message:inside?'Brake to board':offset.forward>6&&distance<36?'Return to the stop':distance<10?'Move into the yellow bay':'Slow down  •  Bus stop ahead'
  }
  const world=busPose()
  const facing=world.a+angle
@@ -571,6 +580,10 @@ function frame(t){
  for(const wheel of player.userData.wheels)wheel.rotation.x-=v*dt/.49
  updateCab(dt,service);updatePad()
  for(const m of signs)m.visible=Math.abs(m.position.z-world.z)<155&&Math.abs(m.position.x-world.x)<100
+ if(survey){
+  survey.update(x,y)
+  stopArrows.update(x,y,free||inside?null:stopPose(goal),t)
+ }
  minimap(goal);renderMirrors(t);renderer.render(scene,cam)
  if(!free&&service.complete){
  resetDoors()

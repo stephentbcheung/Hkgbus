@@ -1,6 +1,7 @@
 // Local metres, rotated to match blocks.js. Pilot path follows the stop records,
 // with a simplified turn out of the terminal and onto Nathan Road.
 function makePierRoute(T){
+ const pilotNames=[["Star Ferry", "尖沙咀碼頭"], ["Middle Road", "中間道"], ["Kimberley Rd", "金巴利道"], ["Bowring St", "寶靈街"], ["Central Post Office", "中央郵政局"], ["Man Ming Lane", "文明里"], ["Sino Centre", "信和中心"], ["Nelson St", "奶路臣街"]]
  const nodes=[[-608,-2732.2],[-561.6,-2732.2],[-540,-2732],[-526,-2729],[-506,-2708],[-489,-2701],[-421,-2701.5],[-384,-2709.5],[-320,-2709],[-254,-2718],[-238,-2717],[-226,-2707],[-221,-2690],[-208.5,-2590.3],[-150.8,-2148.3],[-86.7,-1635.1],[-30.2,-1079.1],[-17.7,-875.4],[-14.7,-389.2],[-13.4,-75.8],[-13,60]]
  const curve=new T.CatmullRomCurve3(nodes.map(([a,b])=>new T.Vector3(a,0,-b)))
  curve.arcLengthDivisions=4000
@@ -14,7 +15,6 @@ function makePierRoute(T){
  return {pose,length,stops}
 }
 function createWaterfront(){
- const {pose,length,stops}=pier
  const teal=0x137a6b,cream=0xfff1cf,brick=0xb65b3a
  const post=(x,y,z,w,h,d,c)=>box(x,y,z,w,h,d,c)
  // Victoria Harbour and the quayside
@@ -65,42 +65,6 @@ function createWaterfront(){
   const a=k*pi/2
   board(3.73*Math.sin(a),25,3.73*Math.cos(a),5.3,5.3,a,clockMat,tower)
   for(const h of [13,33])board(3.75*Math.sin(a),h,3.75*Math.cos(a),2,h===13?8:4,a,new T.MeshBasicMaterial({color:0x493e38}),tower)
- }
- // Connected road ribbons. Offset zero follows the boarding lane.
- const vertices=[],colors=[]
- function band(a,b,l,r,h,c){
-  const pts=[pose(a,l),pose(a,r),pose(b,l),pose(b,r)],color=new T.Color(c)
-  for(const i of [0,1,2,2,1,3]){
-   vertices.push(pts[i].x,h,pts[i].z);colors.push(color.r,color.g,color.b)
-  }
- }
- for(let d=0;d<length;d+=3){
-  const end=Math.min(length,d+3)
-  band(d,end,-2.55,14,.02,road)
-  for(const k of [-2.3,-2,13.4])band(d,end,k,k+.13,.042,gold)
-  band(d,end,5.6,5.8,.043,white)
-  if(d%6===0)for(const k of [1.94,9.65])band(d,end,k,k+.14,.044,white)
-  if(d%36===0&&stops.every(([s])=>Math.abs(s-d)>10)){
-   const p=pose(d,-3.55)
-   post(p.x,3.4,p.z,.13,6.8,.13,steel);post(p.x,6.8,p.z,.72,.2,.72,white)
-  }
-  if(d>485&&d%18===0){
-   const p=pose(d,-6)
-   post(p.x,3,p.z,2.5,6,2.5,0x445965)
-   const sign=new T.Mesh(plane,pick(labels)[1])
-   sign.position.set(p.x,5,p.z);sign.scale.set(1.6,5,1);sign.rotation.y=-p.a
-   signs.push(sign);scene.add(sign)
-  }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
- for(const [s,text] of [[79,'↑  梳士巴利道   Salisbury Rd'],[307,'↰   彌敦道   Nathan Road'],[510,'↑  旺角   Mong Kok'],[1600,'↑  油麻地   Yau Ma Tei']]){
-  const p=pose(s,2.4),group=new T.Group()
-  group.position.set(p.x,0,p.z);group.rotation.y=-p.a;scene.add(group)
-  box(-5.7,3.9,0,.19,7.8,.19,steel,group);box(-1,7.6,0,9.5,.15,.16,steel,group)
-  board(0,7.1,.15,8,1.8,0,plate(text,'#116454','white'),group)
  }
  bake()
 }

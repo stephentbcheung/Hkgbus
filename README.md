@@ -27,3 +27,14 @@ The unofficial bus uses [Enviro500 dimensions](https://www.alexander-dennis.com/
 To regenerate the optional map asset, put the original GeoJSON ZIP in tools as buildings.zip. From tools run `python -X utf8 extract.py` then `python -X utf8 roads.py`. Check the output and copy blocks.js to public. The parser expects the original dataset formatting.
 
 See [GPLv3](LICENSE) for the game code and the [MIT licence](public/THREE-LICENSE.txt) for Three.js.
+
+
+## 1A street map
+
+The 1A game renders roads from the Transport Department centreline data and buildings from Lands Department footprints. Drive freely between stops. The buildings and roads have simplified heights and widths. This map covers the pilot corridor from Star Ferry through Mong Kok. The game creates meshes for nearby tiles as the bus moves.
+
+The generated map is included in public/kowloon-map.js. To regenerate it, install pyproj and run:
+
+    python tools/build_kowloon.py CENTERLINE.gml buildings.zip public/kowloon-map.js
+
+Use the Transport Department [road centreline GML](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2/resource/bd8d591d-c7c0-474b-bee9-df644b840f8c) and Lands Department Building GeoJSON ZIP linked above. The optional --bounds argument accepts west, south, east and north in the game's local metres. Elevated and underground road records are skipped.
