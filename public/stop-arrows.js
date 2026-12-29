@@ -97,7 +97,7 @@ function createStopArrows(data){
  arrows.count=0;arrows.frustumCulled=false
  scene.add(arrows)
  const marker=new T.Object3D()
- let target,paths,visible=false,lastX,lastY,lastTime=-Infinity
+ let target,targetNode,paths,visible=false,lastX,lastY,lastTime=-Infinity
  function update(x,y,destination,time){
   if(!destination){
    if(visible){arrows.count=0;visible=false}
@@ -106,26 +106,40 @@ function createStopArrows(data){
   const changed=!paths||target.x!==destination.x||target.z!==destination.z
   if(!changed&&visible&&(time-lastTime<230||Math.hypot(x-lastX,y-lastY)<2))return
   if(changed){
-   target=destination;paths=pathsTo(nearest(destination.x,-destination.z,45))
+   target=destination
+   targetNode=nearest(destination.x,-destination.z,45)
+   paths=pathsTo(targetNode)
   }
   lastTime=time;lastX=x;lastY=y;visible=true
   let id=nearest(x,y,55,paths.distances),count=0,travelled=0
+  const end=nodes[targetNode]
+  const shiftX=end?destination.x-end.x:0,shiftY=end?-destination.z-end.y:0
+  function place(px,py,heading){
+   marker.position.set(px,detailedFerry?.105:.065,-py)
+   marker.rotation.y=-heading
+   marker.updateMatrix();arrows.setMatrixAt(count++,marker.matrix)
+  }
   // Distance from the destination anchors arrow spacing as the bus moves.
   while(id>=0&&travelled<330&&count<28){
    const next=paths.next[id]
    if(next<0)break
    const p=nodes[id],q=nodes[next],distance=paths.distances[id]
    const length=distance-paths.distances[next]
-   for(let d=Math.floor(distance/12)*12;d>paths.distances[next]&&count<28;d-=12){
+   const spacing=distance<72?6:12
+   for(let d=Math.floor(distance/spacing)*spacing;d>paths.distances[next]&&count<28;d-=spacing){
     const fraction=(distance-d)/length
-    const px=p.x+(q.x-p.x)*fraction,py=p.y+(q.y-p.y)*fraction
-    if(Math.hypot(px-x,py-y)<4)continue
-    marker.position.set(px,detailedFerry?.105:.065,-py)
-    marker.rotation.y=-Math.atan2(q.x-p.x,q.y-p.y)
-    marker.updateMatrix();arrows.setMatrixAt(count++,marker.matrix)
+    const approach=Math.max(0,1-d/28)
+    const px=p.x+(q.x-p.x)*fraction+shiftX*approach
+    const py=p.y+(q.y-p.y)*fraction+shiftY*approach
+    if(Math.hypot(px-x,py-y)<3)continue
+    const heading=Math.atan2(q.x-p.x,q.y-p.y)
+    const headDifference=destination.a-heading
+    place(px,py,heading+approach*Math.atan2(Math.sin(headDifference),Math.cos(headDifference)))
    }
    travelled+=length;id=next
   }
+  if(id===targetNode&&count<28&&Math.hypot(destination.x-x,-destination.z-y)>=3)
+   place(destination.x,-destination.z,destination.a)
   arrows.count=count;arrows.instanceMatrix.needsUpdate=true
  }
  return {update,count:()=>arrows.count}

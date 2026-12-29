@@ -560,7 +560,7 @@ let last=0
 let sceneryTiles
 function loadNearbyScenery(){
  if(!detailedFerry)return
- sceneryTiles??=routeScenery.map(tile=>({...tile,position:stopPose(stops[tile.stop][0])}))
+ sceneryTiles??=routeScenery.map(tile=>({...tile,position:tile.position??stopPose(stops[tile.stop][0])}))
  for(const tile of sceneryTiles){
   if(tile.requested||Math.hypot(x-tile.position.x,y+tile.position.z)>tile.radius)continue
   tile.requested=true
