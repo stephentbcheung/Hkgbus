@@ -1,46 +1,81 @@
 // The tile pack is loaded once. Only nearby tiles have meshes in the scene.
 function createSurveyMap(data){
  const surface=new T.MeshBasicMaterial({color:0x424854,side:T.DoubleSide})
- const walls=new T.MeshLambertMaterial({color:0xb1a59a,vertexColors:true,side:T.DoubleSide})
+ const plainWalls=new T.MeshLambertMaterial({color:0xb1a59a,vertexColors:true,side:T.DoubleSide})
+ const lanePaint=new T.MeshBasicMaterial({color:0xe7e4d9,side:T.DoubleSide})
+ const walls=new T.MeshLambertMaterial({map:facades[0].map,vertexColors:true,side:T.DoubleSide})
+ const roofs=new T.MeshLambertMaterial({color:0x938c83,side:T.DoubleSide})
  const active=new Map()
  let tileX,tileY
+ function ferryDetail(x,y){
+  const edge=Math.min(x+760,-355-x,y+2805,-2590-y)
+  return Math.max(0,Math.min(1,edge/45))
+ }
+ function roadWidth(ax,ay,bx,by,width){
+  const blend=ferryDetail((ax+bx)/2,(ay+by)/2)
+  const estimate=width>=13?9.4:5.8
+  return width+(estimate-width)*blend
+ }
  function makeTile([roads,buildings]){
-  const group=new T.Group(),roadVertices=[],faces=[],colors=[]
+  const group=new T.Group(),roadVertices=[],markings=[],faces=[],colors=[],uv=[],tops=[],plain=[],plainColors=[]
   function quad(out,a,b,c,d){out.push(...a,...b,...c,...c,...b,...d)}
-  for(const [ax,ay,bx,by,width] of roads){
-   const len=Math.hypot(bx-ax,by-ay)
+  for(const [ax,ay,bx,by,sourceWidth] of roads){
+   const width=roadWidth(ax,ay,bx,by,sourceWidth)
+   const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)
    if(!len)continue
    const tx=(bx-ax)/len,ty=(by-ay)/len,half=width/2
    const nx=-ty*half,ny=tx*half
    const point=(x,y)=>[x,.045,-y]
    quad(roadVertices,point(ax+nx-tx,ay+ny-ty),point(ax-nx-tx,ay-ny-ty),
     point(bx+nx+tx,by+ny+ty),point(bx-nx+tx,by-ny+ty))
+   if(width<8||ferryDetail((ax+bx)/2,(ay+by)/2)<.2)continue
+   // Use the dominant map axis to keep the dash pattern consistent across links.
+   const alongX=Math.abs(dx)>Math.abs(dy)
+   const a=alongX?ax:ay,b=alongX?bx:by,lo=Math.min(a,b),hi=Math.max(a,b)
+   for(let d=Math.floor(lo/9)*9;d<hi;d+=9){
+    const from=Math.max(lo,d),to=Math.min(hi,d+3)
+    if(from>=to)continue
+    const start=(from-a)/(b-a),end=(to-a)/(b-a)
+    const lane=(f,side)=>[ax+f*dx-side*ty*.075,.062,-(ay+f*dy+side*tx*.075)]
+    quad(markings,lane(start,1),lane(start,-1),lane(end,1),lane(end,-1))
+   }
   }
   for(const [height,ring] of buildings){
-   const start=faces.length
+   const sample=ferryDetail(ring[0][0],ring[0][1])>0
+   const wallsOut=sample?faces:plain,colours=sample?colors:plainColors
+   const roofOut=sample?tops:plain
+   const start=wallsOut.length
    for(let i=0;i<ring.length;i++){
     const [ax,ay]=ring[i],[bx,by]=ring[(i+1)%ring.length]
-    quad(faces,[ax,0,-ay],[bx,0,-by],[ax,height,-ay],[bx,height,-by])
+    quad(wallsOut,[ax,0,-ay],[bx,0,-by],[ax,height,-ay],[bx,height,-by])
+    const u=Math.max(.125,Math.round(Math.hypot(bx-ax,by-ay)/1.8)/8)
+    const v=Math.max(.25,Math.round(height/3.1)/4)
+    if(sample)uv.push(0,0,u,0,0,v,0,v,u,0,u,v)
    }
    const contour=ring.map(([x,y])=>new T.Vector2(x,y))
    for(const triangle of T.ShapeUtils.triangulateShape(contour,[])){
-    for(const i of triangle)faces.push(contour[i].x,height,-contour[i].y)
+    for(const i of triangle)roofOut.push(contour[i].x,height,-contour[i].y)
    }
-   const tint=.76+(height%7)*.032
-   for(let i=start;i<faces.length;i+=3)colors.push(tint,tint,tint)
+   const tint=.76+(height%7)*.039
+   for(let i=start;i<wallsOut.length;i+=3)colours.push(tint,tint,tint)
   }
-  function mesh(vertices,material,vertexColors){
+  function mesh(vertices,material,vertexColors,textureUV){
    if(!vertices.length)return
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
    if(vertexColors){
     g.setAttribute('color',new T.Float32BufferAttribute(vertexColors,3))
+    if(textureUV)g.setAttribute('uv',new T.Float32BufferAttribute(textureUV,2))
     g.computeVertexNormals()
    }
+   if(material===roofs)g.computeVertexNormals()
    group.add(new T.Mesh(g,material))
   }
   mesh(roadVertices,surface)
-  mesh(faces,walls,colors)
+  mesh(markings,lanePaint)
+  mesh(faces,walls,colors,uv)
+  mesh(plain,plainWalls,plainColors)
+  mesh(tops,roofs)
   scene.add(group)
   return group
  }
@@ -70,7 +105,8 @@ function createSurveyMap(data){
   for(let a=tx-1;a<=tx+1;a++)for(let b=ty-1;b<=ty+1;b++){
    const tile=data.tiles[a+','+b]
    if(!tile)continue
-   for(const [ax,ay,bx,by,width] of tile[0]){
+   for(const [ax,ay,bx,by,sourceWidth] of tile[0]){
+    const width=roadWidth(ax,ay,bx,by,sourceWidth)
     const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)
     if(len<1)continue
     const dot=(dx*fx+dy*fy)/len
@@ -104,5 +140,5 @@ function createSurveyMap(data){
   g.stroke()
   g.restore()
  }
- return {update,draw,alignStop}
+ return {update,draw,alignStop,roadWidth}
 }
