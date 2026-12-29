@@ -557,6 +557,28 @@ function minimap(goal){
  g.fillStyle='white';g.font='bold 22px Arial';g.fillText('MONG KOK   旺角',20,34);g.fillText('↑ N',345,34)
 }
 let last=0
+let sceneryTiles
+function loadNearbyScenery(){
+ if(!detailedFerry)return
+ sceneryTiles??=routeScenery.map(tile=>({...tile,position:stopPose(stops[tile.stop][0])}))
+ for(const tile of sceneryTiles){
+  if(tile.requested||Math.hypot(x-tile.position.x,y+tile.position.z)>tile.radius)continue
+  tile.requested=true
+  const script=document.createElement('script')
+  script.src=tile.url
+  script.onload=()=>{
+   const models=window.routeBuildingPacks?.[tile.key]
+   script.remove()
+   if(!Array.isArray(models)||!models.length)return
+   addFerryModels(models,ferryCollisions)
+   ferrySceneModels.push(...models)
+   survey.refresh()
+   delete window.routeBuildingPacks[tile.key]
+  }
+  script.onerror=()=>script.remove() // Keep the footprint scenery on failure.
+  document.head.append(script)
+ }
+}
 function frame(t){
  requestAnimationFrame(frame)
  let dt=Math.min((t-last)/1000,.09);last=t
@@ -604,6 +626,7 @@ function frame(t){
  updateCab(dt,service);updatePad()
  for(const m of signs)m.visible=Math.abs(m.position.z-world.z)<155&&Math.abs(m.position.x-world.x)<100
  if(survey){
+  loadNearbyScenery()
   survey.update(x,y)
   stopArrows.update(x,y,free||inside?null:stopPose(goal),t)
  }

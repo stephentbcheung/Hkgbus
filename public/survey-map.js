@@ -145,5 +145,13 @@ function createSurveyMap(data){
   g.stroke()
   g.restore()
  }
- return {update,draw,alignStop,roadWidth}
+ function refresh(){
+  for(const group of active.values()){
+   scene.remove(group)
+   for(const mesh of group.children)mesh.geometry.dispose()
+  }
+  active.clear()
+  tileX=tileY=undefined
+ }
+ return {update,draw,alignStop,roadWidth,refresh}
 }

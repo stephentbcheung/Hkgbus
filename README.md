@@ -52,3 +52,11 @@ Use ?open3d=detail for the additional buildings and cropped Lands Department aer
 To regenerate the detail pack, supply the sheet's glTF ZIP and its terrain members as ZIP records (the same full ZIP can also be used as the terrain input).
 
     python tools/pack_ferry_detail.py 11-SW-4D.zip 11-SW-4D.zip public/ferry-detail-models.js
+
+## Route scenery packs
+
+Detailed mode fetches the 1.5 MB Middle Road building pack when the bus comes within 235 m of the stop. The pack contains six models from Open3Dhk sheet 11-SW-4B. Standard footprint scenery fills the gaps.
+
+Generate a new pack by passing a longitude, latitude and output filename to the converter. It finds the official sheet, selects nearby buildings and downloads only their archive ranges. Add the resulting filename and its stop to public/route-scenery.js. The pack key matches the filename stem.
+
+    python tools/pack_route_buildings.py 114.172168 22.295975 public/middle-road-models.js
