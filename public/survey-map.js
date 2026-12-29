@@ -41,11 +41,7 @@ function createSurveyMap(data){
    }
   }
   for(const [height,ring] of buildings){
-   if(texturedFerry){
-    const cx=ring.reduce((sum,p)=>sum+p[0],0)/ring.length
-    const cz=-ring.reduce((sum,p)=>sum+p[1],0)/ring.length
-    if(ferrySceneModels.some(({terrain,bounds:[lx,lz,hx,hz]})=>!terrain&&cx>lx&&cx<hx&&cz>lz&&cz<hz))continue
-   }
+   if(ferryFootprints?.replaces(ring))continue
    const sample=ferryDetail(ring[0][0],ring[0][1])>0
    const wallsOut=sample?faces:plain,colours=sample?colors:plainColors
    const roofOut=sample?tops:plain

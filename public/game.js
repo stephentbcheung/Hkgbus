@@ -1,5 +1,6 @@
 'use strict'
 const ferryCollisions=texturedFerry?createFerryCollisions():null
+const ferryFootprints=texturedFerry?createFerryFootprints():null
 const ferrySceneModels=texturedFerry?(detailedFerry?[...ferryModels,...ferryDetailModels]:ferryModels):[]
 const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.12,490)
 const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true})
@@ -132,7 +133,7 @@ function board(x,y,z,w,h,rot,mat,parent=scene){
 }
 if(star){
  createWaterfront()
- if(texturedFerry)addFerryModels(ferrySceneModels,ferryCollisions)
+ if(texturedFerry)addFerryModels(ferrySceneModels,ferryCollisions,ferryFootprints)
 }
 else{
 for(const [i,x] of xs.entries())for(const side of [-1,1]){
@@ -575,7 +576,7 @@ function loadNearbyScenery(){
    const models=window.routeBuildingPacks?.[tile.key]
    script.remove()
    if(!Array.isArray(models)||!models.length)return
-   addFerryModels(models,ferryCollisions)
+   addFerryModels(models,ferryCollisions,ferryFootprints)
    ferrySceneModels.push(...models)
    survey.refresh()
    delete window.routeBuildingPacks[tile.key]
