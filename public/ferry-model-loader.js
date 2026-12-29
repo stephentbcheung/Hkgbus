@@ -1,5 +1,5 @@
 // Geometry and textures adapted from Open3Dhk, © HKSAR Government.
-function addFerryModels(models){
+function addFerryModels(models,collisions){
  const anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
  const loader=new T.TextureLoader()
  const texture=encoded=>{
@@ -25,7 +25,9 @@ function addFerryModels(models){
    g.setAttribute('position',new T.BufferAttribute(p,3))
    if(chunk.uv)g.setAttribute('uv',new T.BufferAttribute(new Float32Array(buffer(chunk.uv)),2))
    const Index=chunk.wide?Uint32Array:Uint16Array
-   g.setIndex(new T.BufferAttribute(new Index(buffer(chunk.i)),1))
+   const indices=new Index(buffer(chunk.i))
+   g.setIndex(new T.BufferAttribute(indices,1))
+   if(!model.terrain)collisions.add(p,indices,model.center)
    group.add(new T.Mesh(g,materials[chunk.t]??fallback))
   }
   scene.add(group)

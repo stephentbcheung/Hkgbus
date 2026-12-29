@@ -1,4 +1,5 @@
 'use strict'
+const ferryCollisions=texturedFerry?createFerryCollisions():null
 const ferrySceneModels=texturedFerry?(detailedFerry?[...ferryModels,...ferryDetailModels]:ferryModels):[]
 const T=THREE,$=id=>document.getElementById(id),scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.12,490)
 const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true})
@@ -131,7 +132,7 @@ function board(x,y,z,w,h,rot,mat,parent=scene){
 }
 if(star){
  createWaterfront()
- if(texturedFerry)addFerryModels(ferrySceneModels)
+ if(texturedFerry)addFerryModels(ferrySceneModels,ferryCollisions)
 }
 else{
 for(const [i,x] of xs.entries())for(const side of [-1,1]){
@@ -495,7 +496,9 @@ function drive(dt){
  const steering=pad.steer||Number(keys.has('d'))-Number(keys.has('a'))
  const next=angle+steering*dt*clamp(v/7,-.95,.95)
  const X=x+Math.sin(next)*dt*v,Y=y+Math.cos(next)*dt*v
- if(star||free||fits(X,Y,next)){x=X;y=Y;angle=next}
+ if(ferryCollisions?.blocks(x,y,angle,X,Y,next)){
+  v=0;notice='Obstacle ahead';noticeTime=1.25
+ }else if(star||free||fits(X,Y,next)){x=X;y=Y;angle=next}
  else if(fits(X,Y,angle)){x=X;y=Y}
  else v=0
  }
