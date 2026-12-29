@@ -89,11 +89,12 @@ def pack_model(model, members):
 
             index = unpack(primitive['indices']).flatten()
             typecode = '<u2' if index.max()<65536 else '<u4'
-            material = gltf['materials'][primitive['material']].get('pbrMetallicRoughness',{})
-            tex = material.get('baseColorTexture')
+            material = gltf['materials'][primitive['material']]
+            tex = material.get('pbrMetallicRoughness', {}).get('baseColorTexture')
             chunks.append(dict(p=enc(np.round(pos*100).astype('<i2').tobytes()),
                                uv=enc(uv.tobytes()) if uv is not None else None,
                                i=enc(index.astype(typecode).tobytes()),wide=typecode=='<u4',
+                               blend=material.get('alphaMode')=='BLEND',
                                t=gltf['textures'][tex['index']]['source'] if tex else None))
     plane=np.concatenate(points)+centre[[0,2]]
     lo,hi=plane.min(axis=0),plane.max(axis=0)
