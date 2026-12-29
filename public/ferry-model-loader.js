@@ -1,8 +1,10 @@
 // Geometry and textures adapted from Open3Dhk, © HKSAR Government.
 function addFerryModels(models){
+ const anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
  const loader=new T.TextureLoader()
  const texture=encoded=>{
   const map=loader.load('data:image/webp;base64,'+encoded)
+  map.anisotropy=anisotropy
   map.colorSpace=T.SRGBColorSpace
   map.flipY=false
   return new T.MeshBasicMaterial({map,side:T.DoubleSide})

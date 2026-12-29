@@ -240,17 +240,23 @@ body:not(.driver) #controls{bottom:154px}
 <p>Stylised Kowloon • Building footprints and heights adapted from the <a href="https://portal.csdi.gov.hk/csdi-webpage/dataset/landsd_rcd_1637211194312_35158" target="_blank">Lands Department</a>, © HKSAR Government. Stop positions adapted from the <a href="https://data.gov.hk/en-data/dataset/hk-td-tis_23-routes-fares-geojson/resource/455c92d8-cb7e-4aec-8deb-5ef769b19037">Transport Department</a>. Roads and landmarks are approximate.</p>
 <p hidden id="freeHelp">Turn freely in either direction. The map shows the built streets and yellow bus stops. Reset to return to the scheduled service.</p>
 <button id="freeStart">Free drive from here</button>
-<p><a id="other"></a></p><p><a id="ferryStyle" href="?open3d">Try Open3Dhk scenery at Star Ferry</a></p><p id="modelCredit" hidden>Star Ferry scenery adapted from Lands Department Open3Dhk sheet 11-SW-4D, © HKSAR Government.</p><button id="resume">Resume</button></dialog>
+<p><a id="other"></a></p><p><a id="ferryStyle" href="?open3d">Try Open3Dhk scenery at Star Ferry</a></p><p><a id="ferryDetailLink" href="?open3d=detail">Try detailed Star Ferry scenery</a></p><p id="modelCredit" hidden>Star Ferry scenery adapted from Lands Department Open3Dhk sheet 11-SW-4D, © HKSAR Government.</p><button id="resume">Resume</button></dialog>
 <script src="three.min.js"></script><script>
 const star=!new URLSearchParams(location.search).has('k8')
 const routeNumber=star?'1A':'K8'
-const texturedFerry=star&&new URLSearchParams(location.search).has('open3d')
+const ferryView=new URLSearchParams(location.search).get('open3d')
+const texturedFerry=star&&ferryView!==null
+const detailedFerry=texturedFerry&&ferryView==='detail'
 if(star){
  document.title='1A • Star Ferry to Mong Kok'
  document.querySelectorAll('small, #wheelFace text').forEach(el=>el.textContent=el.textContent.replace('K8','1A'))
  document.getElementById('route').setAttribute('aria-label','1A pilot stops')
  document.getElementById('tripHelp').textContent='1A preview · Star Ferry to Nelson Street. Open FRONT to board at the pier. Close it when clear, then drive along Salisbury Road. Steer freely on the mapped streets. Follow the yellow road arrows towards your next stop. Your run ends at Nelson Street, where Free Drive begins.'
 }
+if(detailedFerry){
+ document.getElementById('ferryDetailLink').href='?open3d'
+ document.getElementById('ferryDetailLink').textContent='Use lighter Star Ferry scenery'
+}else if(!star){document.getElementById('ferryDetailLink').hidden=true}
 if(texturedFerry){
  document.getElementById('modelCredit').hidden=false
  document.getElementById('ferryStyle').textContent='Return to standard scenery'
@@ -259,5 +265,6 @@ if(texturedFerry){
 document.getElementById('other').href=star?'?k8':'?star'
 document.getElementById('other').textContent=star?'Switch to K8 · Mong Kok':'Switch to 1A · Star Ferry'
 document.write('<script src="'+(star?'kowloon-map.js':'blocks.js')+'"><\/script>')
-if(texturedFerry)document.write('<script src="ferry-models.js?v=1"><\/script><script src="ferry-model-loader.js?v=1"><\/script>')
-</script><script src="survey-map.js?v=3d1"></script><script src="stop-arrows.js"></script><script src="pier.js?v=3d1"></script><script src="game.js?v=3d1"></script><script src="cab.js?v=curb1"></script></html>
+if(texturedFerry)document.write('<script src="ferry-models.js?v=1"><\/script><script src="ferry-model-loader.js?v=2"><\/script>')
+if(detailedFerry)document.write('<script src="ferry-detail-models.js?v=1"><\/script>')
+</script><script src="survey-map.js?v=detail1"></script><script src="stop-arrows.js?v=detail1"></script><script src="pier.js?v=3d1"></script><script src="game.js?v=detail1"></script><script src="cab.js?v=curb1"></script></html>

@@ -46,3 +46,9 @@ Add ?open3d to the game URL to load four textured models adapted from Lands Depa
 The included asset pack can be regenerated from the sheet's glTF archive with NumPy and Pillow.
 
     python tools/pack_ferry_models.py 11-SW-4D.zip public/ferry-models.js
+
+Use ?open3d=detail for the additional buildings and cropped Lands Department aerial terrain near the terminus. The terrain is flattened for display so it lines up with the existing driving heights. The detailed option loads the base pack plus an additional 7.4 MB of assets before HTTP compression. The standard option does not load either pack.
+
+To regenerate the detail pack, supply the sheet's glTF ZIP and its terrain members as ZIP records (the same full ZIP can also be used as the terrain input).
+
+    python tools/pack_ferry_detail.py 11-SW-4D.zip 11-SW-4D.zip public/ferry-detail-models.js

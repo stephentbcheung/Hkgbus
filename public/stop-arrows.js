@@ -120,7 +120,7 @@ function createStopArrows(data){
     const fraction=(distance-d)/length
     const px=p.x+(q.x-p.x)*fraction,py=p.y+(q.y-p.y)*fraction
     if(Math.hypot(px-x,py-y)<4)continue
-    marker.position.set(px,.065,-py)
+    marker.position.set(px,detailedFerry?.105:.065,-py)
     marker.rotation.y=-Math.atan2(q.x-p.x,q.y-p.y)
     marker.updateMatrix();arrows.setMatrixAt(count++,marker.matrix)
    }
